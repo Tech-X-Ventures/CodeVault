@@ -23,101 +23,193 @@
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-<div class="shell">
-<header class="topbar">
-  <div class="brand">
-    <svg class="logo-mark" viewBox="0 0 32 32" width="28" height="28" aria-hidden="true"><rect class="lm-bg" width="32" height="32" rx="7"/><circle class="lm-ring" cx="16" cy="16" r="6.5"/><circle class="lm-dot" cx="16" cy="16" r="1.8"/><path class="lm-spokes" d="M16 9.5v3M16 19.5v3M9.5 16h3M19.5 16h3"/></svg>
-    <div><strong>CodeVault</strong><small>Tech-X-Ventures</small></div>
-  </div>
-  <div class="top-search">
-    <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><circle cx="7" cy="7" r="5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M11 11l3.2 3.2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
-    <input id="searchInput" type="search" placeholder="Search title, description, tags, or inside code…" aria-label="Search snippets">
-  </div>
-  <div class="top-actions">
-    <button id="btnPalette" class="btn ghost" title="Command palette (Ctrl+K)"><svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><circle cx="7" cy="7" r="5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M11 11l3.2 3.2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg> Search <kbd>Ctrl K</kbd></button>
-    <button id="btnTheme" class="btn ghost"><svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 2a6 6 0 0 1 0 12z" fill="currentColor"/></svg> Theme</button>
-    <button id="btnNew" class="btn primary">+ New snippet</button>
-  </div>
-</header>
+<div class="dashboard-shell" id="top">
 
-<div class="layout">
   <aside class="sidebar">
-    <section class="side" id="onboardingCard">
-      <h2>Setup</h2>
-      <p class="muted" id="onboardProgress">0 of 5 done</p>
-      <div class="progress"><div id="onboardBar" style="width:0%"></div></div>
-      <ul class="checklist" id="onboardList"></ul>
-      <button id="btnHideOnboard" class="btn small ghost">Hide checklist</button>
-    </section>
+  <div class="sidebar-inner">
+    <div class="profile-ring"><svg viewBox="0 0 32 32" width="34" height="34" aria-hidden="true"><circle class="ring-stroke" cx="16" cy="16" r="6.5"/><circle class="ring-fill" cx="16" cy="16" r="1.8"/><path class="ring-stroke" d="M16 9.5v3M16 19.5v3M9.5 16h3M19.5 16h3"/></svg></div>
+    <div class="side-brand"><strong>CodeVault</strong><small>Tech-X-Ventures</small></div>
 
-    <section class="side">
-      <h2>Overview</h2>
-      <div class="stat-grid">
-        <div><strong id="statTotal">0</strong><span>Snippets</span></div>
-        <div><strong id="statLang">—</strong><span>Top language</span></div>
-        <div><strong id="statFav">0</strong><span>Favourites</span></div>
-        <div><strong id="statStreak">0</strong><span>Day streak</span></div>
+    <nav class="sidebar-nav" aria-label="Main navigation">
+      <a class="nav-item active" href="#top" data-nav>
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path class="nav-ic" d="M2 7.5L8 2.5l6 5M3.5 6.5V13h9V6.5"/></svg><span>Home</span></a>
+      <a class="nav-item" href="#snippetsPanel" data-nav>
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path class="nav-ic" d="M5.5 4.5L2 8l3.5 3.5M10.5 4.5L14 8l-3.5 3.5M9 3l-2 10"/></svg><span>Snippets</span></a>
+      <a class="nav-item" href="#collectionsCard" data-nav>
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path class="nav-ic" d="M2 4.5h4l1.5 1.5H14v6.5H2z"/></svg><span>Collections</span></a>
+      <a class="nav-item" href="#settingsPanel" data-nav>
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path class="nav-ic" d="M2 4.5h8M13 4.5h1M2 11.5h1M6 11.5h8"/><circle class="nav-ic" cx="11.5" cy="4.5" r="1.6"/><circle class="nav-ic" cx="4.5" cy="11.5" r="1.6"/></svg><span>Settings</span></a>
+      <a class="nav-item" href="#onboardingCard" data-nav>
+        <svg viewBox="0 0 16 16" aria-hidden="true"><circle class="nav-ic" cx="8" cy="8" r="6"/><path class="nav-ic" d="M6 8.2l1.5 1.5L10.2 6.5"/></svg><span>New here? Start here</span></a>
+    </nav>
+
+    <div class="mini-panel">
+      <div class="mini-avatar" aria-hidden="true"><svg viewBox="0 0 32 32" width="22" height="22" aria-hidden="true"><circle class="ring-stroke" cx="16" cy="16" r="6.5"/><circle class="ring-fill" cx="16" cy="16" r="1.8"/><path class="ring-stroke" d="M16 9.5v3M16 19.5v3M9.5 16h3M19.5 16h3"/></svg></div>
+      <div class="mini-copy">
+        <div class="mini-label">Storage</div>
+        <strong>Local</strong>
+        <div class="mini-meta">this browser</div>
       </div>
-      <p class="muted small" id="statLines">0 lines saved</p>
-      <div id="badgeRow" class="badges"></div>
-      <h3>Revision due</h3>
-      <ul id="revisionList" class="plain"></ul>
-    </section>
-
-    <section class="side">
-      <h2>Collections</h2>
-      <ul id="collectionList" class="plain"></ul>
-      <div class="row"><input id="newCollectionName" placeholder="New collection name" aria-label="New collection name"><button id="btnAddCollection" class="btn small">Add</button></div>
-    </section>
-
-    <section class="side">
-      <h2>Data &amp; settings</h2>
-      <div class="row wrap">
-        <button id="btnExport" class="btn small">Export backup (JSON)</button>
-        <button id="btnImport" class="btn small">Import backup</button>
-        <input type="file" id="importFile" accept=".json,application/json" hidden>
-        <button id="btnClearStarter" class="btn small ghost">Remove starter snippets</button>
-        <button id="btnResetAll" class="btn small danger">Reset all data</button>
-      </div>
-      <label class="field"><span>Editor theme</span>
-        <select id="setTheme"><option value="light">Light</option><option value="dark">Dark</option></select></label>
-      <label class="field"><span>Font size</span>
-        <select id="setFont"><option value="13">13 px</option><option value="14" selected>14 px</option><option value="16">16 px</option><option value="18">18 px</option></select></label>
-      <label class="field"><span>Tab size</span>
-        <select id="setTab"><option value="2">2 spaces</option><option value="4" selected>4 spaces</option><option value="8">8 spaces</option></select></label>
-      <label class="field"><span>Lock PIN (4 digits, stored only in this browser)</span>
-        <input id="setPin" type="password" inputmode="numeric" maxlength="4" placeholder="Set or change PIN"></label>
-      <p class="muted small">PIN lock is local only. It hides code on this device — it is not encryption and does not sync anywhere. There is no account, no cloud sync, and no AI in this version.</p>
-      <p class="muted small">Drop code files anywhere on this page to bulk-import them as snippets.</p>
-    </section>
-    <p class="muted small">CodeVault v1.0.0 &middot; Free, offline, no login. Data stays in your browser (localStorage). <a href="https://tech-x-ventures.github.io/Tech-X-Ventures/" target="_blank" rel="noopener">Tech-X-Ventures</a></p>
+    </div>
+  </div>
   </aside>
 
-  <main class="main">
-    <section class="toolbar">
-      <label class="chk"><input type="checkbox" id="regexToggle"> Regex</label>
-      <label class="chk"><input type="checkbox" id="favOnly"> Favourites only</label>
-      <select id="langFilter" aria-label="Filter by language"><option value="">All languages</option><option>Python</option><option>JavaScript</option><option>HTML/CSS</option><option>C</option><option>C++</option><option>Java</option></select>
-      <select id="collFilter" aria-label="Filter by collection"><option value="">All collections</option></select>
-      <div class="row">
-        <button id="btnFlashcards" class="btn">Flashcards</button>
-        <button id="btnPractice" class="btn">Practice mode</button>
-        <button id="btnTemplates" class="btn">Templates</button>
+  <main class="main-panel">
+    <header class="topbar">
+      <div class="title-block">
+        <h1><span id="greetWord">Welcome</span>, <span>Developer</span></h1>
+        <p>Here's an overview of your code vault</p>
+      </div>
+      <div class="toolbar">
+        <label class="search-box" aria-label="Search snippets">
+          <input id="searchInput" type="search" placeholder="Search snippets or code…" aria-label="Search snippets">
+          <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><circle class="ic" cx="7" cy="7" r="5"/><path class="ic" d="M11 11l3.2 3.2"/></svg>
+        </label>
+        <button id="btnPalette" class="action-plain" type="button" title="Command palette (Ctrl+K)" aria-label="Command palette (Ctrl+K)">
+          <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path class="ic" d="M3 4.5l3.5 3.5L3 11.5M8 12h5"/></svg>
+        </button>
+        <button id="btnTheme" class="action-plain" type="button" title="Toggle light / dark" aria-label="Toggle light / dark theme">
+          <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><circle class="ic" cx="8" cy="8" r="6"/><path class="ic-fill" d="M8 2a6 6 0 0 1 0 12z"/></svg>
+        </button>
+        <button id="btnNew" class="edit-details-button" type="button">+ New snippet</button>
+      </div>
+    </header>
+
+    <div class="content-grid">
+      <section class="hero-card">
+        <div class="date-line">
+          <span id="periodLabel">Overview</span>
+          <span class="hero-tag">Offline · No login</span>
+        </div>
+
+        <div class="hero-content">
+          <div class="balance-box">
+            <div class="balance-label">Total snippets</div>
+            <div class="balance-value" id="statTotal">0</div>
+            <div class="balance-sub" id="statLines">0 lines saved</div>
+          </div>
+          <div class="finance-visual">
+            <div class="card-visual">
+              <div class="card-chip"><svg viewBox="0 0 32 32" width="18" height="18" aria-hidden="true"><circle class="ring-stroke" cx="16" cy="16" r="6.5"/><circle class="ring-fill" cx="16" cy="16" r="1.8"/><path class="ring-stroke" d="M16 9.5v3M16 19.5v3M9.5 16h3M19.5 16h3"/></svg></div>
+              <div class="card-text-wrapper">
+                <div class="small-label">Vault · Local</div>
+                <div class="card-amount">Your code, organised</div>
+              </div>
+              <div class="graph-lines" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="goal-row">
+          <span>Storage</span>
+          <strong>Browser localStorage · no account</strong>
+        </div>
+
+        <div class="quick-actions">
+          <button id="btnFlashcards" class="quick-btn" type="button">
+            <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><rect class="ic" x="2" y="3.5" width="12" height="9" rx="2"/><path class="ic" d="M5 7h6M5 9.5h3.5"/></svg> Flashcards</button>
+          <button id="btnPractice" class="quick-btn" type="button">
+            <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path class="ic" d="M3 8.5l3 3 7-7"/></svg> Practice mode</button>
+          <button id="btnTemplates" class="quick-btn" type="button">
+            <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><rect class="ic" x="2.5" y="2.5" width="11" height="11" rx="2"/><path class="ic" d="M2.5 6h11M6 6v7.5"/></svg> Templates</button>
+        </div>
+      </section>
+
+      <aside class="side-stack">
+        <div class="mini-card">
+          <div class="card-header"><span>Overview</span><span class="vs-usd">this device</span></div>
+          <div class="rate-list">
+            <div class="rate-row"><span class="currency">Top language</span><span class="value" id="statLang">—</span></div>
+            <div class="rate-row"><span class="currency">Favourites</span><span class="value" id="statFav">0</span></div>
+            <div class="rate-row"><span class="currency">Day streak</span><span class="value" id="statStreak">0</span></div>
+          </div>
+        </div>
+
+        <div class="mini-card" id="onboardingCard">
+          <div class="card-header"><span>Setup</span><span class="vs-usd" id="onboardProgress">0 of 5 done</span></div>
+          <div class="progress"><div id="onboardBar" style="width:0%"></div></div>
+          <ul class="checklist" id="onboardList"></ul>
+          <button id="btnHideOnboard" class="btn small ghost" type="button">Hide checklist</button>
+        </div>
+
+      </aside>
+    </div>
+
+    <section class="next-steps-panel" aria-labelledby="filterTitle">
+      <div class="next-steps-heading">
+        <h2 id="filterTitle">Find a snippet</h2>
+        <p>Search above, then narrow it down by language, collection or favourites.</p>
+      </div>
+      <div class="next-steps-actions">
+        <label class="next-step-button chk"><input type="checkbox" id="regexToggle"> Regex search</label>
+        <label class="next-step-button chk"><input type="checkbox" id="favOnly"> Favourites only</label>
+        <div class="next-step-button"><select id="langFilter" aria-label="Filter by language"><option value="">All languages</option><option>Python</option><option>JavaScript</option><option>HTML/CSS</option><option>C</option><option>C++</option><option>Java</option></select></div>
+        <div class="next-step-button"><select id="collFilter" aria-label="Filter by collection"><option value="">All collections</option></select></div>
       </div>
     </section>
 
-    <div id="dropHint" class="drop-hint" hidden>Drop code files to import them</div>
-
-    <section id="snippetList" class="snippet-list" aria-live="polite"></section>
-    <p id="emptyState" class="muted" hidden>No snippets match. Try a different search, or create your first snippet.</p>
-
-    <section id="studyPanel" class="card" hidden>
-      <div class="row between"><h2 id="studyTitle">Flashcards</h2><button id="btnCloseStudy" class="btn small ghost">Close</button></div>
+    <section id="studyPanel" class="panel study-panel" hidden>
+      <div class="panel-head"><h2 id="studyTitle">Flashcards</h2><button id="btnCloseStudy" class="btn small ghost" type="button">Close</button></div>
       <div id="studyBody"></div>
       <div class="row" id="studyNav"></div>
     </section>
+
+    <section class="bottom-grid">
+      <div class="panel snippets-panel" id="snippetsPanel">
+        <div class="panel-head">
+          <h2>Your snippets</h2>
+          <span class="section-context">Pinned · favourites · latest first</span>
+        </div>
+        <div id="dropHint" class="drop-hint" hidden>Drop code files to import them</div>
+        <section id="snippetList" class="snippet-list" aria-live="polite"></section>
+        <p id="emptyState" hidden>No snippets match. Try a different search, or create your first snippet.</p>
+      </div>
+
+      <div class="side-col">
+        <div class="panel trend-panel">
+          <div class="panel-head"><h2>Revision due</h2></div>
+          <ul id="revisionList" class="plain"></ul>
+          <h3>Badges</h3>
+          <div id="badgeRow" class="badges"></div>
+        </div>
+
+        <div class="panel" id="collectionsCard">
+          <div class="panel-head"><h2>Collections</h2></div>
+          <ul id="collectionList" class="plain"></ul>
+          <div class="row"><input id="newCollectionName" placeholder="New collection name" aria-label="New collection name"><button id="btnAddCollection" class="btn small" type="button">Add</button></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel settings-panel" id="settingsPanel">
+      <div class="panel-head"><h2>Data &amp; settings</h2><span class="section-context">Everything stays in this browser</span></div>
+      <div class="settings-grid">
+        <div>
+          <div class="row wrap">
+            <button id="btnExport" class="btn small" type="button">Export backup (JSON)</button>
+            <button id="btnImport" class="btn small" type="button">Import backup</button>
+            <input type="file" id="importFile" accept=".json,application/json" hidden>
+            <button id="btnClearStarter" class="btn small ghost" type="button">Remove starter snippets</button>
+            <button id="btnResetAll" class="btn small danger" type="button">Reset all data</button>
+          </div>
+          <label class="field"><span>Lock PIN (4 digits, stored only in this browser)</span>
+            <input id="setPin" type="password" inputmode="numeric" maxlength="4" placeholder="Set or change PIN"></label>
+          <p class="muted small">PIN lock is local only. It hides code on this device — it is not encryption and does not sync anywhere. There is no account, no cloud sync, and no AI in this version.</p>
+          <p class="muted small">Drop code files anywhere on this page to bulk-import them as snippets.</p>
+        </div>
+        <div>
+          <label class="field"><span>Editor theme</span>
+            <select id="setTheme"><option value="light">Light</option><option value="dark">Dark</option></select></label>
+          <label class="field"><span>Font size</span>
+            <select id="setFont"><option value="13">13 px</option><option value="14" selected>14 px</option><option value="16">16 px</option><option value="18">18 px</option></select></label>
+          <label class="field"><span>Tab size</span>
+            <select id="setTab"><option value="2">2 spaces</option><option value="4" selected>4 spaces</option><option value="8">8 spaces</option></select></label>
+        </div>
+      </div>
+    </section>
+
+    <p class="muted small app-foot">CodeVault v1.0.0 &middot; Free, offline, no login. Data stays in your browser (localStorage). <a href="https://tech-x-ventures.github.io/Tech-X-Ventures/" target="_blank" rel="noopener">Tech-X-Ventures</a></p>
   </main>
-</div>
 </div>
 
 <!-- Editor modal -->

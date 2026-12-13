@@ -171,10 +171,10 @@ function snippetToImage(s){
  const c=document.createElement('canvas');c.width=900;c.height=60+lines.length*22+40;
  const ctx=c.getContext('2d');ctx.fillStyle='#ffffff';ctx.fillRect(0,0,c.width,c.height);
  ctx.fillStyle='#111111';ctx.font='bold 20px sans-serif';ctx.fillText(s.title.slice(0,50),20,36);
- ctx.fillStyle='#566587';ctx.font='14px monospace';ctx.fillText(s.language+'  •  CodeVault',20,58);
+ ctx.fillStyle='#6b6b6b';ctx.font='14px monospace';ctx.fillText(s.language+'  •  CodeVault',20,58);
  ctx.fillStyle='#111111';ctx.font='15px monospace';
  lines.forEach((ln,i)=>ctx.fillText(ln.slice(0,80),20,92+i*22));
- ctx.fillStyle='#94a3b8';ctx.fillText('Made with CodeVault — Tech-X-Ventures',20,c.height-16);
+ ctx.fillStyle='#9a9a9a';ctx.fillText('Made with CodeVault — Tech-X-Ventures',20,c.height-16);
  c.toBlob(b=>{if(!b){toast('Image export failed in this browser.');return;}const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=(s.title||'snippet').replace(/[^a-z0-9]+/gi,'-').toLowerCase()+'.png';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);toast('Image downloaded.');},'image/png');
 }
 function printSnippet(s){
@@ -258,7 +258,7 @@ function renderStudy(){
   $('studyTitle').textContent='Practice mode — fill in the missing line ('+(studyIndex+1)+' of '+studyItems.length+')';
   $('studyBody').innerHTML='<p><strong>'+esc(s.title)+'</strong> — '+esc(s.description||'')+'</p><pre class="code">'+highlight(shown)+'</pre><p>Which line belongs here?</p><div id="quizOpts" class="row wrap">'+options.map((o,i)=>'<button class="btn small" data-opt="'+i+'">'+esc(o.trim())+'</button>').join('')+'</div><p id="quizResult"></p>';
   $('studyNav').innerHTML='<button class="btn" id="btnNextQuiz">Next question →</button>';
-  document.querySelectorAll('[data-opt]').forEach(b=>b.onclick=()=>{const ok=options[Number(b.dataset.opt)]===correct;$('quizResult').textContent=ok?'Correct! Well done.':'Not quite — the correct line is: '+correct;$('quizResult').style.color=ok?'#22c55e':'#f87171';});
+  document.querySelectorAll('[data-opt]').forEach(b=>b.onclick=()=>{const ok=options[Number(b.dataset.opt)]===correct;$('quizResult').textContent=ok?'Correct! Well done.':'Not quite — the correct line is: '+correct;$('quizResult').style.color=ok?'var(--text)':'var(--muted)';});
   $('btnNextQuiz').onclick=()=>{studyIndex=(studyIndex+1)%studyItems.length;renderStudy();};
  }
 }
@@ -284,9 +284,17 @@ function bulkImportFiles(files){
   r.readAsText(f);
  });
 }
+function initShellUI(){
+ const hr=new Date().getHours(),g=$('greetWord');
+ if(g)g.textContent=hr<12?'Good morning':(hr<18?'Good afternoon':'Good evening');
+ const p=$('periodLabel');
+ if(p)p.textContent='Overview \u00b7 '+new Date().toLocaleString('en-US',{month:'long',year:'numeric'});
+ const items=document.querySelectorAll('[data-nav]');
+ items.forEach(a=>a.addEventListener('click',()=>{items.forEach(x=>x.classList.remove('active'));a.classList.add('active');}));
+}
 function init(){
  const had=load();if(!had||!state.snippets.length){if(!had)seed();}
- applySettings();renderAll();
+ applySettings();renderAll();initShellUI();
  $('btnNew').onclick=()=>openEditor(null);
  $('btnTheme').onclick=()=>{state.settings.theme=state.settings.theme==='light'?'dark':'light';save();applySettings();};
  $('btnHideOnboard').onclick=()=>{$('onboardingCard').style.display='none';};
