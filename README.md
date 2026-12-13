@@ -1,8 +1,5 @@
 # CodeVault
-[![Live Demo](https://img.shields.io/badge/Live_Demo-22c55e?style=flat-square&logo=githubpages&logoColor=white)](https://tech-x-ventures.github.io/CodeVault/)
-[![Version](https://img.shields.io/badge/Version-v1.0.0-blue?style=flat-square)](https://tech-x-ventures.github.io/CodeVault/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow?style=flat-square)](https://opensource.org/licenses/MIT)
-[![No Login](https://img.shields.io/badge/No_Login-111111?style=flat-square)](https://tech-x-ventures.github.io/CodeVault/)
+**Live link** - https://tech-x-ventures.github.io/CodeVault/
 
 A responsive, browser-based developer snippet vault built with plain HTML, CSS, and JavaScript. It has no build step, no package dependencies, and no backend.
 
