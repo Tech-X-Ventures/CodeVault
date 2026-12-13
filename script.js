@@ -35,10 +35,10 @@ const ONBOARD=[
  {id:'run',label:'Run a JavaScript snippet'},
  {id:'flash',label:'Open Flashcards once'}
 ];
-let state={snippets:[],collections:['Python','Web Dev','Exam Codes','Projects'],settings:{theme:'dark',fontSize:14,tabSize:4,pin:''},streak:{lastDate:'',count:0},badges:[],onboard:{},unlocked:{}};
+let state={snippets:[],collections:['Python','Web Dev','Exam Codes','Projects'],settings:{theme:'light',fontSize:14,tabSize:4,pin:''},streak:{lastDate:'',count:0},badges:[],onboard:{},unlocked:{}};
 let activeCollection='',currentFiles=[{name:'main',code:''}],currentFileIdx=0,currentComments=[],studyIndex=0,studyMode='flash',studyItems=[],pinTarget=null,pinAction=null;
 function save(){try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){toast('Could not save - browser storage is full or blocked.');}}
-function load(){try{const raw=localStorage.getItem(KEY);if(!raw)return false;const d=JSON.parse(raw);if(d&&Array.isArray(d.snippets)){state=Object.assign(state,d);state.settings=Object.assign({theme:'dark',fontSize:14,tabSize:4,pin:''},d.settings||{});state.streak=d.streak||{lastDate:'',count:0};state.unlocked={};return true;}}catch(e){}return false;}
+function load(){try{const raw=localStorage.getItem(KEY);if(!raw)return false;const d=JSON.parse(raw);if(d&&Array.isArray(d.snippets)){state=Object.assign(state,d);state.settings=Object.assign({theme:'light',fontSize:14,tabSize:4,pin:''},d.settings||{});state.streak=d.streak||{lastDate:'',count:0};state.unlocked={};return true;}}catch(e){}return false;}
 function seed(){state.snippets=STARTERS.map(s=>({id:uid(),title:s.title,language:s.language,collection:s.collection,tags:s.tags.slice(),description:s.description,notes:s.notes,code:s.code,files:[{name:'main',code:s.code}],comments:[],favourite:false,pinned:false,locked:false,revision:false,createdAt:Date.now(),updatedAt:Date.now(),isStarter:true}));save();}
 function markOnboard(id){if(!state.onboard[id]){state.onboard[id]=true;save();renderOnboard();}}
 function recordSaveStreak(){const t=todayStr(),st=state.streak;if(st.lastDate===t)return;const y=new Date(Date.now()-86400000).toISOString().slice(0,10);st.count=(st.lastDate===y)?(st.count||0)+1:1;st.lastDate=t;checkBadges();}
@@ -60,7 +60,7 @@ function highlight(code){
  });
 }
 function mainCode(s){if(s.files&&s.files.length)return s.files.map(f=>f.code).join('\n');return s.code||'';}
-function applySettings(){document.body.classList.toggle('light',state.settings.theme==='light');document.documentElement.style.setProperty('--code-font',state.settings.fontSize+'px');document.documentElement.style.setProperty('--tab',state.settings.tabSize);$('setTheme').value=state.settings.theme;$('setFont').value=String(state.settings.fontSize);$('setTab').value=String(state.settings.tabSize);$('setPin').value=state.settings.pin||'';}
+function applySettings(){document.body.classList.toggle('dark',state.settings.theme==='dark');document.documentElement.style.setProperty('--code-font',state.settings.fontSize+'px');document.documentElement.style.setProperty('--tab',state.settings.tabSize);$('setTheme').value=state.settings.theme;$('setFont').value=String(state.settings.fontSize);$('setTab').value=String(state.settings.tabSize);$('setPin').value=state.settings.pin||'';}
 
 function getFiltered(){
  const q=$('searchInput').value.trim(),useRegex=$('regexToggle').checked,favOnly=$('favOnly').checked,lang=$('langFilter').value,coll=$('collFilter').value;
@@ -169,12 +169,12 @@ function runSnippet(s){
 function snippetToImage(s){
  const code=mainCode(s);const lines=code.split('\n').slice(0,30);
  const c=document.createElement('canvas');c.width=900;c.height=60+lines.length*22+40;
- const ctx=c.getContext('2d');ctx.fillStyle='#101012';ctx.fillRect(0,0,c.width,c.height);
- ctx.fillStyle='#818cf8';ctx.font='bold 20px sans-serif';ctx.fillText(s.title.slice(0,50),20,36);
- ctx.fillStyle='#9b978f';ctx.font='14px monospace';ctx.fillText(s.language+'  •  CodeVault',20,58);
- ctx.fillStyle='#eceae8';ctx.font='15px monospace';
+ const ctx=c.getContext('2d');ctx.fillStyle='#ffffff';ctx.fillRect(0,0,c.width,c.height);
+ ctx.fillStyle='#111111';ctx.font='bold 20px sans-serif';ctx.fillText(s.title.slice(0,50),20,36);
+ ctx.fillStyle='#566587';ctx.font='14px monospace';ctx.fillText(s.language+'  •  CodeVault',20,58);
+ ctx.fillStyle='#111111';ctx.font='15px monospace';
  lines.forEach((ln,i)=>ctx.fillText(ln.slice(0,80),20,92+i*22));
- ctx.fillStyle='#6e6c68';ctx.fillText('Made with CodeVault — Tech-X-Ventures',20,c.height-16);
+ ctx.fillStyle='#94a3b8';ctx.fillText('Made with CodeVault — Tech-X-Ventures',20,c.height-16);
  c.toBlob(b=>{if(!b){toast('Image export failed in this browser.');return;}const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=(s.title||'snippet').replace(/[^a-z0-9]+/gi,'-').toLowerCase()+'.png';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);toast('Image downloaded.');},'image/png');
 }
 function printSnippet(s){
@@ -188,6 +188,14 @@ function renderFileTabs(){
  $('fileTabs').innerHTML=currentFiles.map((f,i)=>'<button type="button" class="btn small'+(i===currentFileIdx?' active':'')+'" data-file="'+i+'">'+esc(f.name)+'</button>').join('');
  document.querySelectorAll('[data-file]').forEach(b=>b.onclick=()=>{currentFiles[currentFileIdx].code=$('fCode').value;currentFileIdx=Number(b.dataset.file);$('fCode').value=currentFiles[currentFileIdx].code;renderFileTabs();});
  $('fCode').value=currentFiles[currentFileIdx]?currentFiles[currentFileIdx].code:'';
+ updateEditorLines();
+}
+function updateEditorLines(){
+ const g=$('codeGutter');if(!g)return;
+ const n=($('fCode').value||'').split('\n').length;
+ let s='';for(let i=1;i<=n;i++)s+=i+(i<n?'\n':'');
+ g.textContent=s;
+ g.scrollTop=$('fCode').scrollTop;
 }
 function openEditor(s){
  currentComments=s?JSON.parse(JSON.stringify(s.comments||[])):[];
@@ -285,10 +293,12 @@ function init(){
  $('btnCloseEditor').onclick=()=>{$('editorModal').hidden=true;};
  $('btnCancelEdit').onclick=()=>{$('editorModal').hidden=true;};
  $('btnAddFile').onclick=()=>{currentFiles[currentFileIdx].code=$('fCode').value;const name=prompt('File name (e.g. utils.py):','file'+(currentFiles.length+1));if(name){currentFiles.push({name:name,code:''});currentFileIdx=currentFiles.length-1;renderFileTabs();}};
- $('btnFormat').onclick=()=>{currentFiles[currentFileIdx].code=$('fCode').value;$('fCode').value=formatCode($('fCode').value,$('fLang').value);currentFiles[currentFileIdx].code=$('fCode').value;toast('Code formatted (basic indent).');};
+ $('btnFormat').onclick=()=>{currentFiles[currentFileIdx].code=$('fCode').value;$('fCode').value=formatCode($('fCode').value,$('fLang').value);currentFiles[currentFileIdx].code=$('fCode').value;updateEditorLines();toast('Code formatted (basic indent).');};
  $('btnAddComment').onclick=()=>{const ln=Number($('cLine').value),tx=$('cText').value.trim();if(!ln||!tx){toast('Enter a line number and comment text.');return;}currentComments.push({line:ln,text:tx});$('cLine').value='';$('cText').value='';renderComments();};
  $('fCode').addEventListener('paste',()=>{setTimeout(()=>{const d=detectLanguage($('fCode').value);if(d&&d!==$('fLang').value){$('detectHint').textContent='Detected: '+d+' — language updated.';$('fLang').value=d;}},50);});
- $('fCode').addEventListener('keydown',e=>{if(e.key==='Tab'){e.preventDefault();const s=$('fCode');const tab=' '.repeat(state.settings.tabSize||4);const a=s.selectionStart;s.value=s.value.slice(0,a)+tab+s.value.slice(s.selectionEnd);s.selectionStart=s.selectionEnd=a+tab.length;}});
+ $('fCode').addEventListener('keydown',e=>{if(e.key==='Tab'){e.preventDefault();const s=$('fCode');const tab=' '.repeat(state.settings.tabSize||4);const a=s.selectionStart;s.value=s.value.slice(0,a)+tab+s.value.slice(s.selectionEnd);s.selectionStart=s.selectionEnd=a+tab.length;updateEditorLines();}});
+ $('fCode').addEventListener('input',updateEditorLines);
+ $('fCode').addEventListener('scroll',()=>{const g=$('codeGutter');if(g)g.scrollTop=$('fCode').scrollTop;});
  $('snippetForm').addEventListener('submit',e=>{
   e.preventDefault();
   currentFiles[currentFileIdx].code=$('fCode').value;
