@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CodeVault — Save, Search &amp; Reuse Code Snippets | Tech-X-Ventures</title>
+<meta name="description" content="CodeVault by Tech-X-Ventures: save code snippets, search inside code, run JavaScript, revise with flashcards and practice mode. Free, offline, no login. Your data stays in your browser.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="CodeVault — Your Code Snippets, Organised">
+<meta property="og:description" content="Save, search, run and revise code snippets. Free, offline, no login. By Tech-X-Ventures.">
+<meta property="og:url" content="https://tech-x-ventures.github.io/CodeVault/">
+<meta property="og:image" content="https://tech-x-ventures.github.io/CodeVault/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:site_name" content="Tech-X-Ventures">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="CodeVault — Your Code Snippets, Organised">
+<meta name="twitter:description" content="Save, search, run and revise code snippets. Free, offline, no login.">
+<meta name="twitter:image" content="https://tech-x-ventures.github.io/CodeVault/og.png">
+<meta name="theme-color" content="#0b1220">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b1220'/%3E%3Ctext x='32' y='42' font-size='28' text-anchor='middle' fill='%2338bdf8' font-family='monospace' font-weight='bold'%3E%3C/%3E%3C/text%3E%3C/svg%3E">
+<link rel="manifest" href="manifest.json">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><span class="logo">&lt;/&gt;</span><div><strong>CodeVault</strong><small>by Tech-X-Ventures &middot; Product #4</small></div></div>
+  <div class="top-actions">
+    <button id="btnPalette" class="btn ghost" title="Command palette (Ctrl+K)">⌘ Search&hellip; <kbd>Ctrl K</kbd></button>
+    <button id="btnTheme" class="btn ghost">Theme</button>
+    <button id="btnNew" class="btn primary">+ New Snippet</button>
+  </div>
+</header>
+
+<div class="layout">
+  <aside class="sidebar">
+    <section class="card" id="onboardingCard">
+      <h2>Get started</h2>
+      <p class="muted" id="onboardProgress">0 of 5 done</p>
+      <div class="progress"><div id="onboardBar" style="width:0%"></div></div>
+      <ul class="checklist" id="onboardList"></ul>
+      <button id="btnHideOnboard" class="btn small ghost">Hide checklist</button>
+    </section>
+
+    <section class="card">
+      <h2>Stats</h2>
+      <div class="stat-grid">
+        <div><strong id="statTotal">0</strong><span>Snippets</span></div>
+        <div><strong id="statLang">—</strong><span>Top language</span></div>
+        <div><strong id="statFav">0</strong><span>Favourites</span></div>
+        <div><strong id="statStreak">0 🔥</strong><span>Day streak</span></div>
+      </div>
+      <p class="muted small" id="statLines">0 lines saved</p>
+      <div id="badgeRow" class="badges"></div>
+      <h3>Revision due</h3>
+      <ul id="revisionList" class="plain"></ul>
+    </section>
+
+    <section class="card">
+      <h2>Collections</h2>
+      <ul id="collectionList" class="plain"></ul>
+      <div class="row"><input id="newCollectionName" placeholder="New collection name" aria-label="New collection name"><button id="btnAddCollection" class="btn small">Add</button></div>
+    </section>
+
+    <section class="card">
+      <h2>Data &amp; settings</h2>
+      <div class="row wrap">
+        <button id="btnExport" class="btn small">Export backup (JSON)</button>
+        <button id="btnImport" class="btn small">Import backup</button>
+        <input type="file" id="importFile" accept=".json,application/json" hidden>
+        <button id="btnClearStarter" class="btn small ghost">Remove starter snippets</button>
+        <button id="btnResetAll" class="btn small danger">Reset all data</button>
+      </div>
+      <label class="field"><span>Editor theme</span>
+        <select id="setTheme"><option value="dark">Dark</option><option value="light">Light</option></select></label>
+      <label class="field"><span>Font size</span>
+        <select id="setFont"><option value="13">13 px</option><option value="14" selected>14 px</option><option value="16">16 px</option><option value="18">18 px</option></select></label>
+      <label class="field"><span>Tab size</span>
+        <select id="setTab"><option value="2">2 spaces</option><option value="4" selected>4 spaces</option><option value="8">8 spaces</option></select></label>
+      <label class="field"><span>Lock PIN (4 digits, stored only in this browser)</span>
+        <input id="setPin" type="password" inputmode="numeric" maxlength="4" placeholder="Set or change PIN"></label>
+      <p class="muted small">PIN lock is local only. It hides code on this device — it is not encryption and does not sync anywhere. There is no account, no cloud sync, and no AI in this version.</p>
+      <p class="muted small">Drop code files anywhere on this page to bulk-import them as snippets.</p>
+    </section>
+    <p class="muted small">CodeVault v1.0.0 &middot; Free, offline, no login. Data stays in your browser (localStorage). <a href="https://tech-x-ventures.github.io/Tech-X-Ventures/" target="_blank" rel="noopener">Tech-X-Ventures</a></p>
+  </aside>
+
+  <main class="main">
+    <section class="toolbar card">
+      <input id="searchInput" type="search" placeholder="Search title, description, tags, or inside code…  (Ctrl+K)" aria-label="Search snippets">
+      <label class="chk"><input type="checkbox" id="regexToggle"> Regex</label>
+      <label class="chk"><input type="checkbox" id="favOnly"> Favourites only</label>
+      <select id="langFilter" aria-label="Filter by language"><option value="">All languages</option><option>Python</option><option>JavaScript</option><option>HTML/CSS</option><option>C</option><option>C++</option><option>Java</option></select>
+      <select id="collFilter" aria-label="Filter by collection"><option value="">All collections</option></select>
+      <div class="row">
+        <button id="btnFlashcards" class="btn">Flashcards</button>
+        <button id="btnPractice" class="btn">Practice mode</button>
+        <button id="btnTemplates" class="btn">Templates</button>
+      </div>
+    </section>
+
+    <div id="dropHint" class="drop-hint" hidden>Drop code files to import them</div>
+
+    <section id="snippetList" class="snippet-list" aria-live="polite"></section>
+    <p id="emptyState" class="muted" hidden>No snippets match. Try a different search, or create your first snippet.</p>
+
+    <section id="studyPanel" class="card" hidden>
+      <div class="row between"><h2 id="studyTitle">Flashcards</h2><button id="btnCloseStudy" class="btn small ghost">Close</button></div>
+      <div id="studyBody"></div>
+      <div class="row" id="studyNav"></div>
+    </section>
+  </main>
+</div>
+
+<!-- Editor modal -->
+<div id="editorModal" class="modal" hidden>
+  <div class="modal-box">
+    <div class="row between"><h2 id="editorTitle">New Snippet</h2><button id="btnCloseEditor" class="btn small ghost">Close ✕</button></div>
+    <form id="snippetForm">
+      <input type="hidden" id="editId">
+      <label class="field"><span>Title *</span><input id="fTitle" required maxlength="120" placeholder="e.g. Reverse a list in Python"></label>
+      <div class="row">
+        <label class="field"><span>Language *</span><select id="fLang"><option>Python</option><option>JavaScript</option><option>HTML/CSS</option><option>C</option><option>C++</option><option>Java</option></select></label>
+        <label class="field"><span>Collection</span><select id="fColl"></select></label>
+      </div>
+      <label class="field"><span>Tags (comma separated)</span><input id="fTags" placeholder="list, loop, exam"></label>
+      <label class="field"><span>Description</span><input id="fDesc" maxlength="200" placeholder="What does this code do?"></label>
+      <div class="row between"><strong>Files</strong><span><button type="button" id="btnAddFile" class="btn small">+ Add file</button> <button type="button" id="btnFormat" class="btn small">Format code</button></span></div>
+      <div id="fileTabs" class="file-tabs"></div>
+      <label class="field"><span>Code <em id="detectHint" class="muted"></em></span>
+        <textarea id="fCode" rows="12" spellcheck="false" placeholder="Paste or write your code here…"></textarea></label>
+      <label class="field"><span>Notes</span><textarea id="fNotes" rows="3" placeholder="Your own notes — why this works, exam traps, etc."></textarea></label>
+      <div class="row">
+        <label class="field"><span>Line comment — line no.</span><input id="cLine" type="number" min="1" placeholder="3"></label>
+        <label class="field"><span>Line comment — text</span><input id="cText" placeholder="This line is the key step"></label>
+        <button type="button" id="btnAddComment" class="btn small">Add comment</button>
+      </div>
+      <ul id="commentList" class="plain"></ul>
+      <label class="chk"><input type="checkbox" id="fRevision"> Mark for exam revision (reminder)</label>
+      <label class="chk"><input type="checkbox" id="fLocked"> Lock with PIN (private)</label>
+      <div class="row"><button type="submit" class="btn primary">Save snippet</button><button type="button" id="btnCancelEdit" class="btn ghost">Cancel</button></div>
+      <p class="muted small">Saved locally in this browser only. No account, no upload.</p>
+    </form>
+  </div>
+</div>
+
+<!-- Command palette -->
+<div id="palette" class="modal" hidden>
+  <div class="modal-box small">
+    <input id="paletteInput" placeholder="Type to search snippets or actions…  (Esc to close)" aria-label="Command palette">
+    <ul id="paletteList" class="plain"></ul>
+  </div>
+</div>
+
+<!-- PIN prompt -->
+<div id="pinModal" class="modal" hidden>
+  <div class="modal-box small">
+    <h2>Enter PIN</h2>
+    <p class="muted">This snippet is locked with a local PIN.</p>
+    <input id="pinInput" type="password" inputmode="numeric" maxlength="4" placeholder="4-digit PIN">
+    <p id="pinError" class="error" hidden>Wrong PIN. Try again.</p>
+    <div class="row"><button id="btnPinOk" class="btn primary">Unlock</button><button id="btnPinCancel" class="btn ghost">Cancel</button></div>
+  </div>
+</div>
+
+<!-- Templates -->
+<div id="templateModal" class="modal" hidden>
+  <div class="modal-box small">
+    <div class="row between"><h2>Boilerplate templates</h2><button id="btnCloseTemplates" class="btn small ghost">Close ✕</button></div>
+    <div class="row wrap">
+      <button class="btn tpl" data-tpl="python">Python — main + function</button>
+      <button class="btn tpl" data-tpl="python-class">Python — class</button>
+      <button class="btn tpl" data-tpl="js">JavaScript — function</button>
+      <button class="btn tpl" data-tpl="html">HTML — starter page</button>
+      <button class="btn tpl" data-tpl="c">C — main</button>
+    </div>
+    <p class="muted small">A template opens the editor with the code filled in. Edit the title and save it as your own snippet.</p>
+  </div>
+</div>
+
+<div id="toast" class="toast" hidden></div>
+<script src="script.js"></script>
+</body>
+</html>
