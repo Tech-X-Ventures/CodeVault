@@ -1,1 +1,16 @@
-{"background_color":"#0e0e0f","description":"Save, search, run and revise code snippets. Free, offline, no login. By Tech-X-Ventures.","display":"standalone","icons":[{"sizes":"1200x630","src":"og.png","type":"image/png"}],"name":"CodeVault","short_name":"CodeVault","start_url":"./index.html","theme_color":"#0e0e0f"}
+{
+  "background_color": "#f4f4f4",
+  "description": "Save, search, run and revise code snippets. Free, offline, no login. By Tech-X-Ventures.",
+  "display": "standalone",
+  "icons": [
+    {
+      "sizes": "1200x630",
+      "src": "og.png",
+      "type": "image/png"
+    }
+  ],
+  "name": "CodeVault",
+  "short_name": "CodeVault",
+  "start_url": "./index.html",
+  "theme_color": "#111111"
+}
