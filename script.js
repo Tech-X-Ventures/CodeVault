@@ -83,11 +83,11 @@ function renderStats(){
  let top='—',n=0;Object.keys(counts).forEach(k=>{if(counts[k]>n){n=counts[k];top=k;}});
  $('statLang').textContent=top;
  $('statFav').textContent=state.snippets.filter(s=>s.favourite).length;
- $('statStreak').textContent=(state.streak.count||0)+' 🔥';
+ $('statStreak').textContent=String(state.streak.count||0);
  $('statLines').textContent=state.snippets.reduce((a,s)=>a+mainCode(s).split('\n').length,0)+' lines saved';
- $('badgeRow').innerHTML=BADGES.filter(b=>state.badges.indexOf(b.id)>=0).map(b=>'<span class="badge">🏅 '+esc(b.label)+'</span>').join('')||'<span class="muted small">No badges yet — save a snippet to earn one.</span>';
+ $('badgeRow').innerHTML=BADGES.filter(b=>state.badges.indexOf(b.id)>=0).map(b=>'<span class="badge">'+esc(b.label)+'</span>').join('')||'<span class="muted small">No badges yet — save a snippet to earn one.</span>';
  const due=state.snippets.filter(s=>s.revision&&(!s.nextReview||s.nextReview<=todayStr()));
- $('revisionList').innerHTML=due.length?due.map(s=>'<li>📅 '+esc(s.title)+' <button class="btn small" data-revised="'+s.id+'">Mark revised</button></li>').join(''):'<li class="muted">Nothing due. Mark a snippet for exam revision to see it here.</li>';
+ $('revisionList').innerHTML=due.length?due.map(s=>'<li>'+esc(s.title)+' <button class="btn small" data-revised="'+s.id+'">Mark revised</button></li>').join(''):'<li class="muted">Nothing due. Mark a snippet for exam revision to see it here.</li>';
  document.querySelectorAll('[data-revised]').forEach(b=>b.onclick=()=>{const s=state.snippets.find(x=>x.id===b.dataset.revised);if(s){s.nextReview=new Date(Date.now()+3*86400000).toISOString().slice(0,10);s.lastRevised=todayStr();save();renderAll();toast('Revision done — next review in 3 days.');}});
 }
 function renderOnboard(){
@@ -110,18 +110,23 @@ function requestUnlock(s,action){
  if(!state.settings.pin){toast('This snippet is locked but no PIN is set. Set a PIN in Data & settings first.');return;}
  pinTarget=s.id;pinAction=action;$('pinInput').value='';$('pinError').hidden=true;$('pinModal').hidden=false;$('pinInput').focus();
 }
+function codeLinesHtml(code){
+ const lines=highlight(code).split('\n');
+ return lines.map((l,i)=>'<span class="cl"><span class="ln">'+(i+1)+'</span><span class="lc">'+(l||' ')+'</span></span>').join('');
+}
 function renderList(){
  const list=getFiltered(),el=$('snippetList');
  $('emptyState').hidden=list.length>0;
  el.innerHTML=list.map(s=>{
   const locked=s.locked&&!state.unlocked[s.id];
-  const codeHtml=locked?'<pre class="code locked-code">'+esc(mainCode(s).slice(0,200))+'</pre>':'<pre class="code">'+highlight(mainCode(s))+'</pre>';
   const fileNames=(s.files||[]).map(f=>esc(f.name)).join(', ');
+  const fileLabel=(s.files||[]).length>1?esc(s.files[0].name)+' +'+((s.files||[]).length-1)+' more':(fileNames||'main');
+  const codeInner=locked?esc(mainCode(s).slice(0,200)):codeLinesHtml(mainCode(s));
+  const codeHtml='<div class="code-block"><div class="code-head"><span class="file-name">'+fileLabel+'</span><span class="lang">'+esc(s.language)+'</span><span class="spacer"></span>'+(locked?'<span class="muted small">Locked</span>':'<button class="btn small" data-act="copy" data-id="'+s.id+'">Copy</button>'+(s.language==='JavaScript'?'<button class="btn small" data-act="run" data-id="'+s.id+'">Run</button>':''))+'</div><pre class="code'+(locked?' locked-code':'')+'">'+codeInner+'</pre></div>';
   return '<article class="snippet'+(s.pinned?' pinned':'')+'" data-id="'+s.id+'">'
-  +'<div class="snippet-head"><div><span class="lang">'+esc(s.language)+'</span> <strong>'+esc(s.title)+'</strong> '+(s.isStarter?'<span class="tag">Starter</span>':'')+(s.pinned?' <span class="tag">📌 Pinned</span>':'')+(s.favourite?' <span class="tag">★ Favourite</span>':'')+(s.locked?' <span class="tag">🔒 Locked</span>':'')+(s.revision?' <span class="tag">📅 Revision</span>':'')+'</div><span class="muted small">'+esc(s.collection||'')+'</span></div>'
+  +'<div class="snippet-head"><div><span class="lang">'+esc(s.language)+'</span> <strong>'+esc(s.title)+'</strong> '+(s.isStarter?'<span class="tag">Starter</span>':'')+(s.pinned?' <span class="tag">Pinned</span>':'')+(s.favourite?' <span class="tag">★ Favourite</span>':'')+(s.locked?' <span class="tag">Locked</span>':'')+(s.revision?' <span class="tag">Revision</span>':'')+'</div><span class="muted small">'+esc(s.collection||'')+'</span></div>'
   +(s.description?'<p>'+esc(s.description)+'</p>':'')
   +'<p>'+(s.tags||[]).map(t=>'<span class="tag">#'+esc(t)+'</span>').join('')+'</p>'
-  +'<p class="muted small">Files: '+esc(fileNames||'main')+'</p>'
   +codeHtml
   +(s.notes?'<p class="small"><strong>Notes:</strong> '+esc(s.notes)+'</p>':'')
   +((s.comments||[]).length?'<p class="small"><strong>Line comments:</strong> '+(s.comments||[]).map(c=>'Line '+c.line+': '+esc(c.text)).join(' | ')+'</p>':'')
@@ -164,12 +169,12 @@ function runSnippet(s){
 function snippetToImage(s){
  const code=mainCode(s);const lines=code.split('\n').slice(0,30);
  const c=document.createElement('canvas');c.width=900;c.height=60+lines.length*22+40;
- const ctx=c.getContext('2d');ctx.fillStyle='#0b1220';ctx.fillRect(0,0,c.width,c.height);
- ctx.fillStyle='#38bdf8';ctx.font='bold 20px monospace';ctx.fillText(s.title.slice(0,50),20,36);
- ctx.fillStyle='#94a3b8';ctx.font='14px monospace';ctx.fillText(s.language+'  •  CodeVault',20,58);
- ctx.fillStyle='#e6edf7';ctx.font='15px monospace';
+ const ctx=c.getContext('2d');ctx.fillStyle='#101012';ctx.fillRect(0,0,c.width,c.height);
+ ctx.fillStyle='#818cf8';ctx.font='bold 20px sans-serif';ctx.fillText(s.title.slice(0,50),20,36);
+ ctx.fillStyle='#9b978f';ctx.font='14px monospace';ctx.fillText(s.language+'  •  CodeVault',20,58);
+ ctx.fillStyle='#eceae8';ctx.font='15px monospace';
  lines.forEach((ln,i)=>ctx.fillText(ln.slice(0,80),20,92+i*22));
- ctx.fillStyle='#64748b';ctx.fillText('Made with CodeVault — Tech-X-Ventures',20,c.height-16);
+ ctx.fillStyle='#6e6c68';ctx.fillText('Made with CodeVault — Tech-X-Ventures',20,c.height-16);
  c.toBlob(b=>{if(!b){toast('Image export failed in this browser.');return;}const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=(s.title||'snippet').replace(/[^a-z0-9]+/gi,'-').toLowerCase()+'.png';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);toast('Image downloaded.');},'image/png');
 }
 function printSnippet(s){
@@ -213,7 +218,7 @@ function renderPalette(q){
  const actions=[{label:'+ New snippet',fn:()=>openEditor(null)},{label:'Export backup (JSON)',fn:exportBackup},{label:'Open Flashcards',fn:()=>openStudy('flash')},{label:'Open Practice mode',fn:()=>openStudy('practice')},{label:'Toggle light / dark theme',fn:()=>{state.settings.theme=state.settings.theme==='light'?'dark':'light';save();applySettings();}}];
  const hits=state.snippets.filter(s=>!q||(s.title+' '+s.description+' '+mainCode(s)).toLowerCase().indexOf(q.toLowerCase())>=0).slice(0,8);
  $('paletteList').innerHTML=actions.filter(a=>!q||a.label.toLowerCase().indexOf(q.toLowerCase())>=0).map((a,i)=>'<li><button class="btn small" data-pal-act="'+i+'">'+esc(a.label)+'</button></li>').join('')
-  +hits.map(s=>'<li><button class="btn small ghost" data-pal-snip="'+s.id+'">📄 '+esc(s.title)+' — '+esc(s.language)+'</button></li>').join('');
+  +hits.map(s=>'<li><button class="btn small ghost" data-pal-snip="'+s.id+'">'+esc(s.title)+' — '+esc(s.language)+'</button></li>').join('');
  document.querySelectorAll('[data-pal-act]').forEach(b=>b.onclick=()=>{$('palette').hidden=true;actions[Number(b.dataset.palAct)].fn();});
  document.querySelectorAll('[data-pal-snip]').forEach(b=>b.onclick=()=>{$('palette').hidden=true;const el=document.querySelector('.snippet[data-id="'+b.dataset.palSnip+'"]');if(el)el.scrollIntoView({behavior:'smooth',block:'center'});});
 }
