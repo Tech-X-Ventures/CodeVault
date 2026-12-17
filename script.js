@@ -4,6 +4,36 @@ const KEY='codevault_v1';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>'s'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const LANGUAGES=['Python','JavaScript','HTML/CSS','C','C++','Java'];
+const cleanStr=(v,max,fallback)=>{if(typeof v==='string')return v.slice(0,max);if(typeof v==='number'||typeof v==='boolean')return String(v).slice(0,max);return fallback||'';};
+const cleanId=v=>(typeof v==='string'&&/^[A-Za-z0-9_-]{1,64}$/.test(v))?v:uid();
+const cleanDate=v=>(typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v))?v:null;
+function cleanCollections(v){if(!Array.isArray(v))return [];const out=[];v.forEach(c=>{const n=cleanStr(c,60,'').trim();if(n&&out.indexOf(n)<0&&out.length<100)out.push(n);});return out;}
+function cleanFiles(v,fallbackCode){
+ const files=[];
+ if(Array.isArray(v)){v.slice(0,20).forEach(f=>{if(f&&typeof f==='object'&&typeof f.code==='string')files.push({name:cleanStr(f.name,120,'main').trim()||'main',code:f.code.slice(0,100000)});});}
+ if(!files.length&&typeof fallbackCode==='string')files.push({name:'main',code:fallbackCode.slice(0,100000)});
+ return files;
+}
+function cleanComments(v){
+ if(!Array.isArray(v))return [];
+ const out=[];
+ v.slice(0,100).forEach(c=>{if(!c||typeof c!=='object')return;const line=Math.floor(Number(c.line));const text=cleanStr(c.text,500,'');if(Number.isFinite(line)&&line>=1&&line<=100000&&text)out.push({line:line,text:text});});
+ return out;
+}
+function cleanSnippet(x,opts){
+ opts=opts||{};
+ if(!x||typeof x!=='object'||Array.isArray(x))return null;
+ const title=cleanStr(x.title,120,'').trim();
+ const files=cleanFiles(x.files,x.code);
+ const code=files.map(f=>f.code).join('\n');
+ if(!title||!code.trim())return null;
+ let tags=[];
+ if(Array.isArray(x.tags))tags=x.tags.map(t=>cleanStr(t,40,'').trim()).filter(Boolean).slice(0,20);
+ else if(typeof x.tags==='string')tags=x.tags.split(',').map(t=>t.trim().slice(0,40)).filter(Boolean).slice(0,20);
+ return {id:opts.keepId?cleanId(x.id):uid(),title:title,language:LANGUAGES.indexOf(x.language)>=0?x.language:'Python',collection:cleanStr(x.collection,60,'Python').trim()||'Python',tags:tags,description:cleanStr(x.description,500,''),notes:cleanStr(x.notes,5000,''),code:code,files:files,comments:cleanComments(x.comments),favourite:!!x.favourite,pinned:!!x.pinned,locked:opts.keepLocked?!!x.locked:false,revision:!!x.revision,createdAt:Number.isFinite(x.createdAt)?x.createdAt:Date.now(),updatedAt:Number.isFinite(x.updatedAt)?x.updatedAt:Date.now(),isStarter:!!x.isStarter,nextReview:cleanDate(x.nextReview),lastRevised:cleanDate(x.lastRevised)};
+}
+function findSnippetEl(id){const els=document.querySelectorAll('.snippet');for(let i=0;i<els.length;i++){if(els[i].dataset.id===id)return els[i];}return null;}
 const todayStr=()=>new Date().toISOString().slice(0,10);
 function toast(msg){const t=$('toast');t.textContent=msg;t.hidden=false;setTimeout(()=>{t.hidden=true;},2600);}
 function download(name,content,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([content],{type:type||'text/plain'}));a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000);}
@@ -35,10 +65,62 @@ const ONBOARD=[
  {id:'run',label:'Run a JavaScript snippet'},
  {id:'flash',label:'Open Flashcards once'}
 ];
-let state={snippets:[],collections:['Python','Web Dev','Exam Codes','Projects'],settings:{theme:'light',fontSize:14,tabSize:4,pin:''},streak:{lastDate:'',count:0},badges:[],onboard:{},unlocked:{}};
+let state={snippets:[],collections:['Python','Web Dev','Exam Codes','Projects'],settings:{theme:'light',fontSize:14,tabSize:4,pinHash:'',pinSalt:''},streak:{lastDate:'',count:0},badges:[],onboard:{},unlocked:{}};
 let activeCollection='',currentFiles=[{name:'main',code:''}],currentFileIdx=0,currentComments=[],studyIndex=0,studyMode='flash',studyItems=[],pinTarget=null,pinAction=null;
-function save(){try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){toast('Could not save - browser storage is full or blocked.');}}
-function load(){try{const raw=localStorage.getItem(KEY);if(!raw)return false;const d=JSON.parse(raw);if(d&&Array.isArray(d.snippets)){state=Object.assign(state,d);state.settings=Object.assign({theme:'light',fontSize:14,tabSize:4,pin:''},d.settings||{});state.streak=d.streak||{lastDate:'',count:0};state.unlocked={};return true;}}catch(e){}return false;}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(Object.assign({},state,{unlocked:{}})));}catch(e){toast('Could not save - browser storage is full or blocked.');}}
+let legacyPin='';
+function load(){
+ try{
+  const raw=localStorage.getItem(KEY);if(!raw)return false;
+  const d=JSON.parse(raw);
+  if(!d||typeof d!=='object'||!Array.isArray(d.snippets))return false;
+  const seen={};
+  state.snippets=d.snippets.map(x=>cleanSnippet(x,{keepId:true,keepLocked:true})).filter(Boolean).map(sn=>{if(seen[sn.id])sn.id=uid();seen[sn.id]=true;return sn;});
+  const colls=cleanCollections(d.collections);
+  if(colls.length)state.collections=colls;
+  const ds=(d.settings&&typeof d.settings==='object')?d.settings:{};
+  const pinHash=(typeof ds.pinHash==='string'&&/^[0-9a-f]{64}$/.test(ds.pinHash))?ds.pinHash:'';
+  const pinSalt=(typeof ds.pinSalt==='string'&&/^[0-9a-f]{16,64}$/.test(ds.pinSalt)&&pinHash)?ds.pinSalt:'';
+  state.settings={theme:ds.theme==='dark'?'dark':'light',fontSize:[13,14,16,18].indexOf(ds.fontSize)>=0?ds.fontSize:14,tabSize:[2,4,8].indexOf(ds.tabSize)>=0?ds.tabSize:4,pinHash:pinSalt?pinHash:'',pinSalt:pinSalt};
+  if(!state.settings.pinHash&&typeof ds.pin==='string'&&/^\d{4}$/.test(ds.pin))legacyPin=ds.pin;
+  const st=(d.streak&&typeof d.streak==='object')?d.streak:{};
+  state.streak={lastDate:cleanDate(st.lastDate)||'',count:Number.isFinite(st.count)?Math.max(0,Math.floor(st.count)):0};
+  state.badges=Array.isArray(d.badges)?d.badges.filter(id=>BADGES.some(b=>b.id===id)):[];
+  state.onboard={};
+  if(d.onboard&&typeof d.onboard==='object')ONBOARD.forEach(o=>{if(d.onboard[o.id])state.onboard[o.id]=true;});
+  state.unlocked={};
+  return true;
+ }catch(e){return false;}
+}
+const hasPin=()=>!!(state.settings.pinHash&&state.settings.pinSalt);
+function bytesToHex(b){return Array.from(b,x=>x.toString(16).padStart(2,'0')).join('');}
+function hexToBytes(h){const b=new Uint8Array(h.length/2);for(let i=0;i<b.length;i++)b[i]=parseInt(h.substr(i*2,2),16);return b;}
+async function hashPin(pin,saltHex){
+ const subtle=globalThis.crypto&&globalThis.crypto.subtle;
+ if(!subtle)throw new Error('WebCrypto is not available in this browser context.');
+ const salt=hexToBytes(saltHex),pinBytes=new TextEncoder().encode(String(pin));
+ const data=new Uint8Array(salt.length+pinBytes.length);
+ data.set(salt);data.set(pinBytes,salt.length);
+ return bytesToHex(new Uint8Array(await subtle.digest('SHA-256',data)));
+}
+async function setPin(pin){
+ const salt=bytesToHex(globalThis.crypto.getRandomValues(new Uint8Array(16)));
+ const hash=await hashPin(pin,salt);
+ state.settings.pinSalt=salt;state.settings.pinHash=hash;delete state.settings.pin;save();
+}
+async function verifyPin(pin){
+ if(!hasPin())return false;
+ const h=await hashPin(pin,state.settings.pinSalt),stored=state.settings.pinHash;
+ let diff=h.length^stored.length;
+ for(let i=0;i<Math.min(h.length,stored.length);i++)diff|=h.charCodeAt(i)^stored.charCodeAt(i);
+ return diff===0;
+}
+async function migrateLegacyPin(){
+ if(!legacyPin)return;
+ const pin=legacyPin;legacyPin='';
+ try{await setPin(pin);applySettings();toast('Your saved PIN was upgraded to a salted hash.');}
+ catch(e){toast('Could not upgrade the saved PIN in this browser. Please set a new PIN in Data & settings.');}
+}
 function seed(){state.snippets=STARTERS.map(s=>({id:uid(),title:s.title,language:s.language,collection:s.collection,tags:s.tags.slice(),description:s.description,notes:s.notes,code:s.code,files:[{name:'main',code:s.code}],comments:[],favourite:false,pinned:false,locked:false,revision:false,createdAt:Date.now(),updatedAt:Date.now(),isStarter:true}));save();}
 function markOnboard(id){if(!state.onboard[id]){state.onboard[id]=true;save();renderOnboard();}}
 function recordSaveStreak(){const t=todayStr(),st=state.streak;if(st.lastDate===t)return;const y=new Date(Date.now()-86400000).toISOString().slice(0,10);st.count=(st.lastDate===y)?(st.count||0)+1:1;st.lastDate=t;checkBadges();}
@@ -59,8 +141,8 @@ function highlight(code){
   return '<span class="kw">'+m+'</span>';
  });
 }
-function mainCode(s){if(s.files&&s.files.length)return s.files.map(f=>f.code).join('\n');return s.code||'';}
-function applySettings(){document.body.classList.toggle('dark',state.settings.theme==='dark');document.documentElement.style.setProperty('--code-font',state.settings.fontSize+'px');document.documentElement.style.setProperty('--tab',state.settings.tabSize);$('setTheme').value=state.settings.theme;$('setFont').value=String(state.settings.fontSize);$('setTab').value=String(state.settings.tabSize);$('setPin').value=state.settings.pin||'';}
+function mainCode(s){if(Array.isArray(s.files)&&s.files.length)return s.files.map(f=>typeof f.code==='string'?f.code:'').join('\n');return typeof s.code==='string'?s.code:'';}
+function applySettings(){document.body.classList.toggle('dark',state.settings.theme==='dark');document.documentElement.style.setProperty('--code-font',state.settings.fontSize+'px');document.documentElement.style.setProperty('--tab',state.settings.tabSize);$('setTheme').value=state.settings.theme;$('setFont').value=String(state.settings.fontSize);$('setTab').value=String(state.settings.tabSize);$('setPin').value='';$('setPin').placeholder=hasPin()?'PIN is set - enter a new PIN to change it':'Set a PIN';const rp=$('btnRemovePin');if(rp)rp.hidden=!hasPin();}
 
 function getFiltered(){
  const q=$('searchInput').value.trim(),useRegex=$('regexToggle').checked,favOnly=$('favOnly').checked,lang=$('langFilter').value,coll=$('collFilter').value;
@@ -87,14 +169,14 @@ function renderStats(){
  $('statLines').textContent=state.snippets.reduce((a,s)=>a+mainCode(s).split('\n').length,0)+' lines saved';
  $('badgeRow').innerHTML=BADGES.filter(b=>state.badges.indexOf(b.id)>=0).map(b=>'<span class="badge">'+esc(b.label)+'</span>').join('')||'<span class="muted small">No badges yet — save a snippet to earn one.</span>';
  const due=state.snippets.filter(s=>s.revision&&(!s.nextReview||s.nextReview<=todayStr()));
- $('revisionList').innerHTML=due.length?due.map(s=>'<li>'+esc(s.title)+' <button class="btn small" data-revised="'+s.id+'">Mark revised</button></li>').join(''):'<li class="muted">Nothing due. Mark a snippet for exam revision to see it here.</li>';
+ $('revisionList').innerHTML=due.length?due.map(s=>'<li>'+esc(s.title)+' <button class="btn small" data-revised="'+esc(s.id)+'">Mark revised</button></li>').join(''):'<li class="muted">Nothing due. Mark a snippet for exam revision to see it here.</li>';
  document.querySelectorAll('[data-revised]').forEach(b=>b.onclick=()=>{const s=state.snippets.find(x=>x.id===b.dataset.revised);if(s){s.nextReview=new Date(Date.now()+3*86400000).toISOString().slice(0,10);s.lastRevised=todayStr();save();renderAll();toast('Revision done — next review in 3 days.');}});
 }
 function renderOnboard(){
  const done=ONBOARD.filter(o=>state.onboard[o.id]).length;
  $('onboardProgress').textContent=done+' of '+ONBOARD.length+' done';
  $('onboardBar').style.width=(done/ONBOARD.length*100)+'%';
- $('onboardList').innerHTML=ONBOARD.map(o=>'<li><input type="checkbox" '+(state.onboard[o.id]?'checked':'')+' data-ob="'+o.id+'"> <span>'+esc(o.label)+'</span></li>').join('');
+ $('onboardList').innerHTML=ONBOARD.map(o=>'<li><input type="checkbox" '+(state.onboard[o.id]?'checked':'')+' data-ob="'+esc(o.id)+'"> <span>'+esc(o.label)+'</span></li>').join('');
  document.querySelectorAll('[data-ob]').forEach(c=>c.onchange=()=>{state.onboard[c.dataset.ob]=c.checked;save();renderOnboard();});
 }
 function renderCollections(){
@@ -107,7 +189,7 @@ function copyText(txt,msg){if(navigator.clipboard&&navigator.clipboard.writeText
 function fallbackCopy(txt,msg){const ta=document.createElement('textarea');ta.value=txt;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');toast(msg||'Copied.');}catch(e){toast('Copy failed — select the text manually.');}ta.remove();}
 function requestUnlock(s,action){
  if(!s.locked||state.unlocked[s.id]){action();return;}
- if(!state.settings.pin){toast('This snippet is locked but no PIN is set. Set a PIN in Data & settings first.');return;}
+ if(!hasPin()){toast('This snippet is locked but no PIN is set. Set a PIN in Data & settings first.');return;}
  pinTarget=s.id;pinAction=action;$('pinInput').value='';$('pinError').hidden=true;$('pinModal').hidden=false;$('pinInput').focus();
 }
 function codeLinesHtml(code){
@@ -122,26 +204,26 @@ function renderList(){
   const fileNames=(s.files||[]).map(f=>esc(f.name)).join(', ');
   const fileLabel=(s.files||[]).length>1?esc(s.files[0].name)+' +'+((s.files||[]).length-1)+' more':(fileNames||'main');
   const codeInner=locked?esc(mainCode(s).slice(0,200)):codeLinesHtml(mainCode(s));
-  const codeHtml='<div class="code-block"><div class="code-head"><span class="file-name">'+fileLabel+'</span><span class="lang">'+esc(s.language)+'</span><span class="spacer"></span>'+(locked?'<span class="muted small">Locked</span>':'<button class="btn small" data-act="copy" data-id="'+s.id+'">Copy</button>'+(s.language==='JavaScript'?'<button class="btn small" data-act="run" data-id="'+s.id+'">Run</button>':''))+'</div><pre class="code'+(locked?' locked-code':'')+'">'+codeInner+'</pre></div>';
-  return '<article class="snippet'+(s.pinned?' pinned':'')+'" data-id="'+s.id+'">'
+  const codeHtml='<div class="code-block"><div class="code-head"><span class="file-name">'+fileLabel+'</span><span class="lang">'+esc(s.language)+'</span><span class="spacer"></span>'+(locked?'<span class="muted small">Locked</span>':'<button class="btn small" data-act="copy" data-id="'+esc(s.id)+'">Copy</button>'+(s.language==='JavaScript'?'<button class="btn small" data-act="run" data-id="'+esc(s.id)+'">Run</button>':''))+'</div><pre class="code'+(locked?' locked-code':'')+'">'+codeInner+'</pre></div>';
+  return '<article class="snippet'+(s.pinned?' pinned':'')+'" data-id="'+esc(s.id)+'">'
   +'<div class="snippet-head"><div><span class="lang">'+esc(s.language)+'</span> <strong>'+esc(s.title)+'</strong> '+(s.isStarter?'<span class="tag">Starter</span>':'')+(s.pinned?' <span class="tag">Pinned</span>':'')+(s.favourite?' <span class="tag">★ Favourite</span>':'')+(s.locked?' <span class="tag">Locked</span>':'')+(s.revision?' <span class="tag">Revision</span>':'')+'</div><span class="muted small">'+esc(s.collection||'')+'</span></div>'
   +(s.description?'<p>'+esc(s.description)+'</p>':'')
   +'<p>'+(s.tags||[]).map(t=>'<span class="tag">#'+esc(t)+'</span>').join('')+'</p>'
   +codeHtml
   +(s.notes?'<p class="small"><strong>Notes:</strong> '+esc(s.notes)+'</p>':'')
-  +((s.comments||[]).length?'<p class="small"><strong>Line comments:</strong> '+(s.comments||[]).map(c=>'Line '+c.line+': '+esc(c.text)).join(' | ')+'</p>':'')
+  +((s.comments||[]).length?'<p class="small"><strong>Line comments:</strong> '+(s.comments||[]).map(c=>'Line '+esc(c.line)+': '+esc(c.text)).join(' | ')+'</p>':'')
   +'<div class="row wrap">'
-  +'<button class="btn small" data-act="copy" data-id="'+s.id+'">Copy</button>'
-  +'<button class="btn small" data-act="edit" data-id="'+s.id+'">Edit</button>'
-  +'<button class="btn small" data-act="dup" data-id="'+s.id+'">Duplicate</button>'
-  +'<button class="btn small" data-act="fav" data-id="'+s.id+'">'+(s.favourite?'★ Unfavourite':'☆ Favourite')+'</button>'
-  +'<button class="btn small" data-act="pin" data-id="'+s.id+'">'+(s.pinned?'Unpin':'Pin')+'</button>'
-  +(s.language==='JavaScript'?'<button class="btn small" data-act="run" data-id="'+s.id+'">▶ Run</button>':'')
-  +'<button class="btn small" data-act="img" data-id="'+s.id+'">Save as image</button>'
-  +'<button class="btn small" data-act="embed" data-id="'+s.id+'">Embed code</button>'
-  +'<button class="btn small" data-act="print" data-id="'+s.id+'">Print / PDF</button>'
-  +'<button class="btn small danger" data-act="del" data-id="'+s.id+'">Delete</button>'
-  +'</div><div class="run-out" id="out-'+s.id+'"></div></article>';
+  +'<button class="btn small" data-act="copy" data-id="'+esc(s.id)+'">Copy</button>'
+  +'<button class="btn small" data-act="edit" data-id="'+esc(s.id)+'">Edit</button>'
+  +'<button class="btn small" data-act="dup" data-id="'+esc(s.id)+'">Duplicate</button>'
+  +'<button class="btn small" data-act="fav" data-id="'+esc(s.id)+'">'+(s.favourite?'★ Unfavourite':'☆ Favourite')+'</button>'
+  +'<button class="btn small" data-act="pin" data-id="'+esc(s.id)+'">'+(s.pinned?'Unpin':'Pin')+'</button>'
+  +(s.language==='JavaScript'?'<button class="btn small" data-act="run" data-id="'+esc(s.id)+'">▶ Run</button>':'')
+  +'<button class="btn small" data-act="img" data-id="'+esc(s.id)+'">Save as image</button>'
+  +'<button class="btn small" data-act="embed" data-id="'+esc(s.id)+'">Embed code</button>'
+  +'<button class="btn small" data-act="print" data-id="'+esc(s.id)+'">Print / PDF</button>'
+  +'<button class="btn small danger" data-act="del" data-id="'+esc(s.id)+'">Delete</button>'
+  +'</div><div class="run-out" id="out-'+esc(s.id)+'"></div></article>';
  }).join('');
  el.querySelectorAll('[data-act]').forEach(b=>b.onclick=()=>handleAction(b.dataset.act,b.dataset.id));
 }
@@ -158,13 +240,39 @@ function handleAction(act,id){
  if(act==='embed'){const code='<pre><code>'+esc(mainCode(s))+'</code></pre>';copyText(code,'Embed code copied. Paste it in your blog or docs.');return;}
  if(act==='print'){requestUnlock(s,()=>printSnippet(s));return;}
 }
+/* Static runner harness. Its exact text is hashed into the CSP in index.html
+   (script-src 'sha256-...'), because a srcdoc document inherits the parent
+   page CSP: the hash lets this one fixed harness run while other inline
+   scripts stay blocked. 'unsafe-eval' is needed so the harness can execute
+   the snippet code it receives; the snippet itself runs in a sandboxed
+   iframe with an opaque origin (no allow-same-origin), so it cannot reach
+   this page's DOM or localStorage. If you change RUNNER_CODE, update the
+   hash in index.html to match. */
+const RUNNER_CODE="(function(){var logs=[];function fmt(a){try{return (typeof a==='object'&&a!==null)?JSON.stringify(a):String(a);}catch(e){return String(a);}}function push(prefix,args){if(logs.length<200)logs.push(prefix+Array.prototype.map.call(args,fmt).join(' '));}var fakeConsole={log:function(){push('',arguments);},error:function(){push('Error: ',arguments);},warn:function(){push('Warn: ',arguments);},info:function(){push('',arguments);}};window.addEventListener('message',function handler(e){if(e.source!==window.parent)return;var d=e.data;if(!d||d.type!=='codevault-run'||typeof d.code!=='string')return;window.removeEventListener('message',handler);var error='';try{new Function('console',d.code)(fakeConsole);}catch(err){error=String((err&&err.message)||err);}window.parent.postMessage({type:'codevault-run-result',token:d.token,logs:logs,error:error},'*');});})();";
 function runSnippet(s){
  markOnboard('run');
  const out=$('out-'+s.id);if(!out)return;
- const logs=[];
- const fakeConsole={log:function(){logs.push(Array.prototype.map.call(arguments,function(a){return typeof a==='object'?JSON.stringify(a):String(a);}).join(' '));},error:function(){logs.push('Error: '+Array.prototype.join.call(arguments,' '));},warn:function(){logs.push('Warn: '+Array.prototype.join.call(arguments,' '));}};
- try{const fn=new Function('console',mainCode(s));fn(fakeConsole);out.innerHTML='<pre class="code">▶ Output:\n'+esc(logs.join('\n')||'(no output)')+'</pre>';}
- catch(e){out.innerHTML='<pre class="code">▶ Error:\n'+esc(String(e.message||e))+'</pre>';}
+ out.innerHTML='';
+ const pre=document.createElement('pre');pre.className='code';pre.textContent='\u25b6 Running\u2026';out.appendChild(pre);
+ const frame=document.createElement('iframe');
+ frame.setAttribute('sandbox','allow-scripts');
+ frame.hidden=true;frame.title='Sandboxed code runner';
+ const token=(globalThis.crypto&&globalThis.crypto.getRandomValues)?bytesToHex(globalThis.crypto.getRandomValues(new Uint8Array(16))):String(Date.now())+'-'+Math.random().toString(36).slice(2);
+ let done=false,timer=null;
+ function finish(text){if(done)return;done=true;if(timer)clearTimeout(timer);window.removeEventListener('message',onMessage);frame.remove();pre.textContent=text;}
+ function onMessage(e){
+  if(e.source!==frame.contentWindow)return;
+  const d=e.data;
+  if(!d||d.type!=='codevault-run-result'||d.token!==token)return;
+  if(d.error){finish('\u25b6 Error:\n'+cleanStr(d.error,2000,''));return;}
+  const logsText=Array.isArray(d.logs)?d.logs.slice(0,200).map(x=>cleanStr(x,5000,'')).join('\n'):'';
+  finish('\u25b6 Output:\n'+(logsText||'(no output)'));
+ }
+ window.addEventListener('message',onMessage);
+ timer=setTimeout(()=>finish('\u25b6 Error:\nTimed out after 3 seconds. The code may contain an infinite loop.'),3000);
+ frame.onload=()=>{try{frame.contentWindow.postMessage({type:'codevault-run',token:token,code:mainCode(s)},'*');}catch(e){finish('\u25b6 Error:\nCould not start the sandboxed runner.');}};
+ frame.srcdoc='<!DOCTYPE html><html><head><meta charset="UTF-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\' \'unsafe-eval\'"></head><body><script>'+RUNNER_CODE+'<\/script></body></html>';
+ out.appendChild(frame);
 }
 function snippetToImage(s){
  const code=mainCode(s);const lines=code.split('\n').slice(0,30);
@@ -179,7 +287,7 @@ function snippetToImage(s){
 }
 function printSnippet(s){
  document.querySelectorAll('.snippet').forEach(el=>el.classList.remove('printing'));
- const el=document.querySelector('.snippet[data-id="'+s.id+'"]');if(el)el.classList.add('printing');
+ const el=findSnippetEl(s.id);if(el)el.classList.add('printing');
  setTimeout(()=>window.print(),50);
 }
 function renderAll(){renderStats();renderOnboard();renderCollections();renderList();}
@@ -208,7 +316,7 @@ function openEditor(s){
  $('detectHint').textContent='';renderComments();renderFileTabs();
  $('editorModal').hidden=false;$('fTitle').focus();
 }
-function renderComments(){$('commentList').innerHTML=currentComments.map((c,i)=>'<li>Line '+c.line+': '+esc(c.text)+' <button type="button" class="btn small" data-cdel="'+i+'">Remove</button></li>').join('');document.querySelectorAll('[data-cdel]').forEach(b=>b.onclick=()=>{currentComments.splice(Number(b.dataset.cdel),1);renderComments();});}
+function renderComments(){$('commentList').innerHTML=currentComments.map((c,i)=>'<li>Line '+esc(c.line)+': '+esc(c.text)+' <button type="button" class="btn small" data-cdel="'+i+'">Remove</button></li>').join('');document.querySelectorAll('[data-cdel]').forEach(b=>b.onclick=()=>{currentComments.splice(Number(b.dataset.cdel),1);renderComments();});}
 function formatCode(code,lang){
  const tab=' '.repeat(state.settings.tabSize||4);
  if(lang==='Python'){return code.split('\n').map(l=>l.replace(/\s+$/,'')).join('\n').replace(/\t/g,tab);}
@@ -226,9 +334,9 @@ function renderPalette(q){
  const actions=[{label:'+ New snippet',fn:()=>openEditor(null)},{label:'Export backup (JSON)',fn:exportBackup},{label:'Open Flashcards',fn:()=>openStudy('flash')},{label:'Open Practice mode',fn:()=>openStudy('practice')},{label:'Toggle light / dark theme',fn:()=>{state.settings.theme=state.settings.theme==='light'?'dark':'light';save();applySettings();}}];
  const hits=state.snippets.filter(s=>!q||(s.title+' '+s.description+' '+mainCode(s)).toLowerCase().indexOf(q.toLowerCase())>=0).slice(0,8);
  $('paletteList').innerHTML=actions.filter(a=>!q||a.label.toLowerCase().indexOf(q.toLowerCase())>=0).map((a,i)=>'<li><button class="btn small" data-pal-act="'+i+'">'+esc(a.label)+'</button></li>').join('')
-  +hits.map(s=>'<li><button class="btn small ghost" data-pal-snip="'+s.id+'">'+esc(s.title)+' — '+esc(s.language)+'</button></li>').join('');
+  +hits.map(s=>'<li><button class="btn small ghost" data-pal-snip="'+esc(s.id)+'">'+esc(s.title)+' — '+esc(s.language)+'</button></li>').join('');
  document.querySelectorAll('[data-pal-act]').forEach(b=>b.onclick=()=>{$('palette').hidden=true;actions[Number(b.dataset.palAct)].fn();});
- document.querySelectorAll('[data-pal-snip]').forEach(b=>b.onclick=()=>{$('palette').hidden=true;const el=document.querySelector('.snippet[data-id="'+b.dataset.palSnip+'"]');if(el)el.scrollIntoView({behavior:'smooth',block:'center'});});
+ document.querySelectorAll('[data-pal-snip]').forEach(b=>b.onclick=()=>{$('palette').hidden=true;const el=findSnippetEl(b.dataset.palSnip);if(el)el.scrollIntoView({behavior:'smooth',block:'center'});});
 }
 function openStudy(mode){
  if(!state.snippets.length){toast('Save a snippet first.');return;}
@@ -263,13 +371,27 @@ function renderStudy(){
  }
 }
 function exportBackup(){
+ if(!confirm('Warning: this backup file is not encrypted. It includes the full code of locked snippets, and anyone with the file can read them. Export anyway?'))return;
  const data={app:'CodeVault',version:1,exportedAt:new Date().toISOString(),snippets:state.snippets,collections:state.collections,settings:{theme:state.settings.theme,fontSize:state.settings.fontSize,tabSize:state.settings.tabSize}};
  download('codevault-backup-'+todayStr()+'.json',JSON.stringify(data,null,2),'application/json');
  markOnboard('export');toast('Backup exported.');
 }
 function importBackup(file){
  const r=new FileReader();
- r.onload=()=>{try{const d=JSON.parse(r.result);const arr=d.snippets||d;if(!Array.isArray(arr))throw new Error('bad file');let added=0;arr.forEach(x=>{if(x&&x.title&&(x.code||(x.files&&x.files.length))){const s={id:uid(),title:String(x.title),language:x.language||'Python',collection:x.collection||'Python',tags:Array.isArray(x.tags)?x.tags:[],description:x.description||'',notes:x.notes||'',code:x.code||'',files:x.files||[{name:'main',code:x.code||''}],comments:x.comments||[],favourite:!!x.favourite,pinned:!!x.pinned,locked:false,revision:!!x.revision,createdAt:Date.now(),updatedAt:Date.now(),isStarter:false};state.snippets.unshift(s);added++;}});if(d.collections)state.collections=Array.from(new Set(state.collections.concat(d.collections)));save();renderAll();toast('Imported '+added+' snippet(s).');}catch(e){toast('Import failed — that file is not a valid CodeVault backup.');}};
+ r.onload=()=>{try{
+  const d=JSON.parse(r.result);
+  const arr=Array.isArray(d)?d:(d&&d.snippets);
+  if(!Array.isArray(arr))throw new Error('bad file');
+  let added=0;
+  arr.slice(0,1000).forEach(x=>{
+   const sn=cleanSnippet(x,{});
+   if(!sn)return;
+   sn.id=uid();sn.locked=false;sn.isStarter=false;sn.createdAt=Date.now();sn.updatedAt=Date.now();
+   state.snippets.unshift(sn);added++;
+  });
+  if(d&&!Array.isArray(d)&&d.collections)state.collections=Array.from(new Set(state.collections.concat(cleanCollections(d.collections)))).slice(0,100);
+  save();renderAll();toast('Imported '+added+' snippet(s).');
+ }catch(e){toast('Import failed - that file is not a valid CodeVault backup.');}};
  r.readAsText(file);
 }
 function bulkImportFiles(files){
@@ -279,7 +401,7 @@ function bulkImportFiles(files){
  Array.prototype.forEach.call(files,f=>{
   const ext=(f.name.split('.').pop()||'').toLowerCase();
   const r=new FileReader();
-  r.onload=()=>{const code=String(r.result||'');const lang=extMap[ext]||detectLanguage(code)||'Python';state.snippets.unshift({id:uid(),title:f.name.replace(/\.[^.]+$/,''),language:lang,collection:'Projects',tags:['imported'],description:'Imported from '+f.name,notes:'',code:code,files:[{name:f.name,code:code}],comments:[],favourite:false,pinned:false,locked:false,revision:false,createdAt:Date.now(),updatedAt:Date.now(),isStarter:false});added++;if(--pending===0){save();renderAll();toast('Imported '+added+' file(s) as snippets.');}};
+  r.onload=()=>{const code=String(r.result||'').slice(0,100000);const lang=extMap[ext]||detectLanguage(code)||'Python';state.snippets.unshift({id:uid(),title:f.name.replace(/\.[^.]+$/,'').slice(0,120)||'Imported snippet',language:lang,collection:'Projects',tags:['imported'],description:'Imported from '+f.name,notes:'',code:code,files:[{name:f.name.slice(0,120),code:code}],comments:[],favourite:false,pinned:false,locked:false,revision:false,createdAt:Date.now(),updatedAt:Date.now(),isStarter:false});added++;if(--pending===0){save();renderAll();toast('Imported '+added+' file(s) as snippets.');}};
   r.onerror=()=>{if(--pending===0){save();renderAll();}};
   r.readAsText(f);
  });
@@ -294,7 +416,7 @@ function initShellUI(){
 }
 function init(){
  const had=load();if(!had||!state.snippets.length){if(!had)seed();}
- applySettings();renderAll();initShellUI();
+ applySettings();renderAll();initShellUI();migrateLegacyPin();
  $('btnNew').onclick=()=>openEditor(null);
  $('btnTheme').onclick=()=>{state.settings.theme=state.settings.theme==='light'?'dark':'light';save();applySettings();};
  $('btnHideOnboard').onclick=()=>{$('onboardingCard').style.display='none';};
@@ -314,7 +436,7 @@ function init(){
   const code=mainCode({files:currentFiles});if(!code.trim()){toast('Code is required.');return;}
   const id=$('editId').value;
   const data={title:title,language:$('fLang').value,collection:$('fColl').value,tags:$('fTags').value.split(',').map(t=>t.trim()).filter(Boolean),description:$('fDesc').value.trim(),notes:$('fNotes').value.trim(),code:code,files:JSON.parse(JSON.stringify(currentFiles)),comments:currentComments.slice(),revision:$('fRevision').checked,locked:$('fLocked').checked,updatedAt:Date.now()};
-  if($('fLocked').checked&&!state.settings.pin){toast('Set a 4-digit PIN in Data & settings first, then save again.');return;}
+  if($('fLocked').checked&&!hasPin()){toast('Set a 4-digit PIN in Data & settings first, then save again.');return;}
   if(id){const s=state.snippets.find(x=>x.id===id);if(s)Object.assign(s,data);}
   else{state.snippets.unshift(Object.assign({id:uid(),favourite:false,pinned:false,createdAt:Date.now(),isStarter:false,nextReview:data.revision?todayStr():null},data));recordSaveStreak();markOnboard('create');}
   const saved=state.snippets.find(x=>x.id===id)||state.snippets[0];
@@ -335,7 +457,14 @@ function init(){
  $('setTheme').onchange=e=>{state.settings.theme=e.target.value;save();applySettings();};
  $('setFont').onchange=e=>{state.settings.fontSize=Number(e.target.value);save();applySettings();};
  $('setTab').onchange=e=>{state.settings.tabSize=Number(e.target.value);save();applySettings();};
- $('setPin').onchange=e=>{const v=e.target.value.trim();if(v&&!/^\d{4}$/.test(v)){toast('PIN must be exactly 4 digits.');e.target.value=state.settings.pin||'';return;}state.settings.pin=v;save();toast(v?'PIN set (local only).':'PIN removed.');};
+ $('setPin').onchange=async e=>{
+  const v=e.target.value.trim();e.target.value='';
+  if(!v)return;
+  if(!/^\d{4}$/.test(v)){toast('PIN must be exactly 4 digits.');return;}
+  try{await setPin(v);applySettings();toast('PIN set. It is stored only as a salted hash in this browser.');}
+  catch(err){toast('Could not set the PIN in this browser. Open CodeVault over HTTPS or localhost and try again.');}
+ };
+ $('btnRemovePin').onclick=()=>{state.settings.pinHash='';state.settings.pinSalt='';delete state.settings.pin;save();applySettings();toast('PIN removed. Locked snippets can no longer be unlocked until you set a new PIN.');};
  $('btnPalette').onclick=openPalette;
  $('paletteInput').addEventListener('input',e=>renderPalette(e.target.value));
  $('btnFlashcards').onclick=()=>openStudy('flash');
@@ -344,7 +473,13 @@ function init(){
  $('btnTemplates').onclick=()=>{$('templateModal').hidden=true===false?'':'';$('templateModal').hidden=false;};
  $('btnCloseTemplates').onclick=()=>{$('templateModal').hidden=true;};
  document.querySelectorAll('.tpl').forEach(b=>b.onclick=()=>{const t=TEMPLATES[b.dataset.tpl];if(!t)return;$('templateModal').hidden=true;openEditor(null);$('fTitle').value=t.title;$('fLang').value=t.language;currentFiles=[{name:'main',code:t.code}];currentFileIdx=0;renderFileTabs();});
- $('btnPinOk').onclick=()=>{if($('pinInput').value===state.settings.pin&&state.settings.pin){state.unlocked[pinTarget]=true;$('pinModal').hidden=true;const a=pinAction;pinAction=null;if(a)a();renderAll();}else{$('pinError').hidden=false;}};
+ $('btnPinOk').onclick=async ()=>{
+  let ok=false;
+  try{ok=await verifyPin($('pinInput').value);}catch(e){ok=false;}
+  $('pinInput').value='';
+  if(ok){state.unlocked[pinTarget]=true;$('pinModal').hidden=true;const a=pinAction;pinAction=null;if(a)a();renderAll();}
+  else{$('pinError').hidden=false;}
+ };
  $('btnPinCancel').onclick=()=>{$('pinModal').hidden=true;pinAction=null;};
  document.addEventListener('keydown',e=>{
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();$('palette').hidden?openPalette():$('palette').hidden=true;}

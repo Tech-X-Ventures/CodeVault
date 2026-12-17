@@ -1,0 +1,18 @@
+# OS and editor files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+
+# Logs and local tooling
+*.log
+node_modules/
+.cache/
+
+# Secrets and local config - never commit these
+.env
+.env.*
+!.env.example
+*.pem
+*.key

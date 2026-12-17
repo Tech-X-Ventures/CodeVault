@@ -2,6 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-eval' 'sha256-9+vuugjkBVw5DuLCsrJCut1fAwAyIe21nr+nM5GvInQ='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; frame-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>CodeVault — Save, Search &amp; Reuse Code Snippets | Tech-X-Ventures</title>
 <meta name="description" content="CodeVault by Tech-X-Ventures: save code snippets, search inside code, run JavaScript, revise with flashcards and practice mode. Free, offline, no login. Your data stays in your browser.">
@@ -192,9 +194,11 @@
             <button id="btnClearStarter" class="btn small ghost" type="button">Remove starter snippets</button>
             <button id="btnResetAll" class="btn small danger" type="button">Reset all data</button>
           </div>
-          <label class="field"><span>Lock PIN (4 digits, stored only in this browser)</span>
-            <input id="setPin" type="password" inputmode="numeric" maxlength="4" placeholder="Set or change PIN"></label>
-          <p class="muted small">PIN lock is local only. It hides code on this device — it is not encryption and does not sync anywhere. There is no account, no cloud sync, and no AI in this version.</p>
+          <label class="field"><span>Lock PIN (4 digits)</span>
+            <input id="setPin" type="password" inputmode="numeric" maxlength="4" placeholder="Set or change PIN" autocomplete="off"></label>
+          <button id="btnRemovePin" class="btn small ghost" type="button" hidden>Remove PIN</button>
+          <p class="muted small">The PIN is stored only in this browser as a salted hash — the PIN itself is never saved or shown again. PIN lock only hides code on this device; locked snippets are not encrypted, and the lock does not sync anywhere. There is no account, no cloud sync, and no AI in this version.</p>
+          <p class="muted small">Warning: exported backups are not encrypted and include the full code of locked snippets. Keep backup files private.</p>
           <p class="muted small">Drop code files anywhere on this page to bulk-import them as snippets.</p>
         </div>
         <div>

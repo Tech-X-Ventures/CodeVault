@@ -17,14 +17,14 @@ New to CodeVault? Work through the onboarding checklist in the app: save your fi
 - Search inside titles, descriptions, tags and code, with regex search.
 - Collections: Python, Web Dev, Exam Codes, Projects — add your own.
 - Copy, edit, delete, duplicate, favourite and pin snippets.
-- Run JavaScript snippets in the browser and see the output.
+- Run JavaScript snippets in the browser and see the output. Snippets run inside a sandboxed frame with no access to this page or your saved data, and stop after 3 seconds.
 - Multi-file snippets and boilerplate templates for Python, JavaScript, HTML and C.
 - Flashcards and practice mode, built from your own snippets.
 - Revision reminders, streaks and badges.
 - Stats: total snippets, top language, favourites and lines saved.
 - JSON backup export and import.
 - Bulk import by dragging code files onto the page.
-- Local PIN lock for private snippets (local only, not encryption).
+- Local PIN lock for private snippets. The PIN is stored only as a salted SHA-256 hash (local only, not encryption — locked code itself is not encrypted).
 - Snippet-to-image export and print / PDF export.
 - Install as an app — manifest + service worker, so it works offline.
 
@@ -48,10 +48,11 @@ Then open `http://127.0.0.1:8321/` in your browser.
 ## Data and limitations
 
 
-- Snippets, collections, settings and the PIN are stored in the browser's `localStorage` on the current device and browser profile.
+- Snippets, collections and settings are stored in the browser's `localStorage` on the current device and browser profile. The PIN itself is never stored — only a salted SHA-256 hash of it.
 - There is no server, user authentication, or cloud sync. Browser-local data is not protected as private account data.
-- The PIN lock only hides code on this device. It is not encryption, and there is no password recovery.
-- The in-browser runner only runs JavaScript. Other languages are saved and highlighted, not executed.
+- The PIN lock only hides code on this device. Locked snippets are **not encrypted**, and there is no PIN recovery.
+- Exported JSON backups are **not encrypted** and include the full code of locked snippets. Anyone with a backup file can read them, so keep backup files private. The PIN hash is not included in backups, and imported snippets are never locked.
+- The in-browser runner only runs JavaScript, inside a sandboxed frame that cannot access this page's data or storage. Other languages are saved and highlighted, not executed.
 - There is no AI in this version. Code is not sent anywhere.
 
 
@@ -65,7 +66,8 @@ There are no automated tests yet. Before merging a change, run through this list
 | Open `index.html` with DevTools open | App renders with 5 starter snippets; stats show 5 Snippets | No red errors in the Console |
 | Search `numpy` | 1 snippet is shown | No `NaN` or empty list |
 | Click **New Snippet**, save a JavaScript snippet with `console.log(2+3)`, then click **Run** | Output shows `5` | Stats update to 6 Snippets |
-| Click **Export backup (JSON)**, then **Import backup** with the same file | Snippet count doubles | No uncaught errors |
+| Click **Export backup (JSON)**, confirm the unencrypted-backup warning, then **Import backup** with the same file | Snippet count doubles | No uncaught errors |
+| Set a PIN in **Data & settings**, lock a snippet, reload | PIN field is empty (never prefilled); locked code stays hidden until the correct PIN is entered | Wrong PIN shows an error |
 | DevTools → Network → Offline, then reload | Page still renders from localStorage | No uncaught errors |
 
 
@@ -79,6 +81,7 @@ There are no automated tests yet. Before merging a change, run through this list
 - `sw.js`: offline service worker.
 - `og.png`: link preview image.
 - `sitemap.xml`, `robots.txt`: search and preview metadata.
+- `SECURITY.md`: how to report a security issue.
 
 
 ## Roadmap
