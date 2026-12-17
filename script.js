@@ -331,7 +331,7 @@ function formatCode(code,lang){
 }
 function openPalette(){$('palette').hidden=false;$('paletteInput').value='';renderPalette('');$('paletteInput').focus();}
 function renderPalette(q){
- const actions=[{label:'+ New snippet',fn:()=>openEditor(null)},{label:'Export backup (JSON)',fn:exportBackup},{label:'Open Flashcards',fn:()=>openStudy('flash')},{label:'Open Practice mode',fn:()=>openStudy('practice')},{label:'Toggle light / dark theme',fn:()=>{state.settings.theme=state.settings.theme==='light'?'dark':'light';save();applySettings();}}];
+ const actions=[{label:'+ New snippet',fn:()=>openEditor(null)},{label:'Export backup',fn:exportBackup},{label:'Open Flashcards',fn:()=>openStudy('flash')},{label:'Open Practice mode',fn:()=>openStudy('practice')},{label:'Toggle light / dark theme',fn:()=>{state.settings.theme=state.settings.theme==='light'?'dark':'light';save();applySettings();}}];
  const hits=state.snippets.filter(s=>!q||(s.title+' '+s.description+' '+mainCode(s)).toLowerCase().indexOf(q.toLowerCase())>=0).slice(0,8);
  $('paletteList').innerHTML=actions.filter(a=>!q||a.label.toLowerCase().indexOf(q.toLowerCase())>=0).map((a,i)=>'<li><button class="btn small" data-pal-act="'+i+'">'+esc(a.label)+'</button></li>').join('')
   +hits.map(s=>'<li><button class="btn small ghost" data-pal-snip="'+esc(s.id)+'">'+esc(s.title)+' — '+esc(s.language)+'</button></li>').join('');
@@ -370,28 +370,124 @@ function renderStudy(){
   $('btnNextQuiz').onclick=()=>{studyIndex=(studyIndex+1)%studyItems.length;renderStudy();};
  }
 }
-function exportBackup(){
- if(!confirm('Warning: this backup file is not encrypted. It includes the full code of locked snippets, and anyone with the file can read them. Export anyway?'))return;
- const data={app:'CodeVault',version:1,exportedAt:new Date().toISOString(),snippets:state.snippets,collections:state.collections,settings:{theme:state.settings.theme,fontSize:state.settings.fontSize,tabSize:state.settings.tabSize}};
- download('codevault-backup-'+todayStr()+'.json',JSON.stringify(data,null,2),'application/json');
- markOnboard('export');toast('Backup exported.');
+/* ---- Backups: password-encrypted (v2 envelope) + plain (v1) ----
+ Encrypted envelope: {app:'CodeVault',encrypted:true,version:2,exportedAt,
+  kdf:{name:'PBKDF2',hash:'SHA-256',iterations,salt(base64)},
+  cipher:{name:'AES-GCM',iv(base64)},data(base64 ciphertext)}.
+ The plaintext inside is the same v1 backup object as a plain export, and
+ old plain v1 backup files still import exactly as before. The password is
+ never stored anywhere; without it an encrypted backup cannot be opened. */
+const BACKUP_KDF_ITERATIONS=600000;
+const BACKUP_MIN_ITERATIONS=100000,BACKUP_MAX_ITERATIONS=2000000;
+function bytesToBase64(bytes){let bin='';const CHUNK=0x8000;for(let i=0;i<bytes.length;i+=CHUNK)bin+=String.fromCharCode.apply(null,bytes.subarray(i,i+CHUNK));return btoa(bin);}
+function base64ToBytes(b64){if(typeof b64!=='string'||!/^[A-Za-z0-9+/]+={0,2}$/.test(b64))throw new Error('bad base64');const bin=atob(b64);const out=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)out[i]=bin.charCodeAt(i);return out;}
+function backupSubtle(){const s=globalThis.crypto&&globalThis.crypto.subtle;if(!s)throw new Error('Encryption is not available here. Open CodeVault over HTTPS or localhost and try again.');return s;}
+async function deriveBackupKey(password,salt,iterations){
+ const subtle=backupSubtle();
+ const base=await subtle.importKey('raw',new TextEncoder().encode(String(password)),'PBKDF2',false,['deriveKey']);
+ return subtle.deriveKey({name:'PBKDF2',salt:salt,iterations:iterations,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+}
+async function encryptBackupData(data,password){
+ const subtle=backupSubtle();
+ const salt=globalThis.crypto.getRandomValues(new Uint8Array(16));
+ const iv=globalThis.crypto.getRandomValues(new Uint8Array(12));
+ const key=await deriveBackupKey(password,salt,BACKUP_KDF_ITERATIONS);
+ const cipher=await subtle.encrypt({name:'AES-GCM',iv:iv},key,new TextEncoder().encode(JSON.stringify(data)));
+ return {app:'CodeVault',encrypted:true,version:2,exportedAt:new Date().toISOString(),kdf:{name:'PBKDF2',hash:'SHA-256',iterations:BACKUP_KDF_ITERATIONS,salt:bytesToBase64(salt)},cipher:{name:'AES-GCM',iv:bytesToBase64(iv)},data:bytesToBase64(new Uint8Array(cipher))};
+}
+function isEncryptedBackup(d){return !!(d&&typeof d==='object'&&!Array.isArray(d)&&d.encrypted===true&&typeof d.data==='string'&&d.kdf&&typeof d.kdf==='object'&&d.cipher&&typeof d.cipher==='object');}
+async function decryptBackupData(envelope,password){
+ const subtle=backupSubtle();
+ const kdf=envelope.kdf||{},cipher=envelope.cipher||{};
+ const iterations=Number(kdf.iterations);
+ /* Iteration bounds stop a crafted file from making the browser run an
+    absurd number of PBKDF2 rounds, or silently weakening the key. */
+ if(kdf.name!=='PBKDF2'||kdf.hash!=='SHA-256'||cipher.name!=='AES-GCM'||!Number.isInteger(iterations)||iterations<BACKUP_MIN_ITERATIONS||iterations>BACKUP_MAX_ITERATIONS)throw new Error('unsupported backup encryption');
+ const salt=base64ToBytes(kdf.salt),iv=base64ToBytes(cipher.iv),data=base64ToBytes(envelope.data);
+ if(salt.length<8||salt.length>64||iv.length!==12||!data.length)throw new Error('unsupported backup encryption');
+ const key=await deriveBackupKey(password,salt,iterations);
+ let plain;
+ try{plain=await subtle.decrypt({name:'AES-GCM',iv:iv},key,data);}
+ catch(e){const err=new Error('Wrong password for this encrypted backup.');err.code='WRONG_PASSWORD';throw err;}
+ return JSON.parse(new TextDecoder().decode(plain));
+}
+function backupPasswordProblem(pw){return pw.length<8?'Password must be at least 8 characters long.':null;}
+function isWeakBackupPassword(pw){
+ const classes=[/[a-z]/,/[A-Z]/,/[0-9]/,/[^A-Za-z0-9]/].filter(r=>r.test(pw)).length;
+ const common=['password','password123','12345678','123456789','qwerty123','codevault','letmein123','11111111'];
+ return pw.length<12||classes<2||common.indexOf(pw.toLowerCase())>=0;
+}
+function backupDataObject(){return {app:'CodeVault',version:1,exportedAt:new Date().toISOString(),snippets:state.snippets,collections:state.collections,settings:{theme:state.settings.theme,fontSize:state.settings.fontSize,tabSize:state.settings.tabSize}};}
+let backupMode='export',pendingEncryptedImport=null;
+function openBackupModal(mode){
+ backupMode=mode;
+ $('backupTitle').textContent=mode==='export'?'Export encrypted backup':'Import encrypted backup';
+ $('backupText').textContent=mode==='export'
+  ?'Set a password for this backup. It encrypts every snippet, including locked ones. You will need the same password to import it - it cannot be recovered if you forget it.'
+  :'This backup is password-encrypted. Enter its password to import it.';
+ $('backupConfirmField').hidden=mode!=='export';
+ $('btnBackupPlain').hidden=mode!=='export';
+ $('btnBackupOk').textContent=mode==='export'?'Export encrypted backup':'Decrypt and import';
+ $('backupPassword').value='';$('backupPassword2').value='';$('backupError').hidden=true;
+ $('backupModal').hidden=false;$('backupPassword').focus();
+}
+function closeBackupModal(){pendingEncryptedImport=null;$('backupPassword').value='';$('backupPassword2').value='';$('backupModal').hidden=true;}
+function backupModalError(msg){const e=$('backupError');e.textContent=msg;e.hidden=false;}
+async function submitBackupModal(){
+ const pw=$('backupPassword').value;
+ if(backupMode==='export'){
+  const problem=backupPasswordProblem(pw);
+  if(problem){backupModalError(problem);return;}
+  if(pw!==$('backupPassword2').value){backupModalError('The two passwords do not match. Type the same password twice.');return;}
+  if(isWeakBackupPassword(pw)&&!confirm('This password looks weak. A longer password with a mix of letters, numbers and symbols protects the backup much better. Export with this password anyway?'))return;
+  try{
+   const envelope=await encryptBackupData(backupDataObject(),pw);
+   download('codevault-backup-encrypted-'+todayStr()+'.json',JSON.stringify(envelope,null,2),'application/json');
+   closeBackupModal();markOnboard('export');toast('Encrypted backup exported. Keep the password safe - it cannot be recovered.');
+  }catch(e){backupModalError(e&&e.message?e.message:'Could not encrypt the backup in this browser.');}
+  return;
+ }
+ if(!pw){backupModalError('Enter the backup password.');return;}
+ try{
+  const d=await decryptBackupData(pendingEncryptedImport,pw);
+  const added=applyImportedBackup(d);
+  closeBackupModal();toast('Imported '+added+' snippet(s).');
+ }catch(e){
+  if(e&&e.code==='WRONG_PASSWORD')backupModalError('Wrong password. Check it and try again - nothing was imported.');
+  else backupModalError('Import failed - that file is not a valid CodeVault backup.');
+ }
+}
+function exportBackup(){openBackupModal('export');}
+function exportPlainBackup(){
+ if(!confirm('Warning: a plain backup is NOT encrypted. It includes the full code of locked snippets in readable form, and anyone with the file can read them. Export a plain backup anyway?'))return;
+ download('codevault-backup-'+todayStr()+'.json',JSON.stringify(backupDataObject(),null,2),'application/json');
+ closeBackupModal();markOnboard('export');toast('Plain backup exported. Keep the file private.');
+}
+function applyImportedBackup(d){
+ const arr=Array.isArray(d)?d:(d&&d.snippets);
+ if(!Array.isArray(arr))throw new Error('bad file');
+ let added=0;
+ arr.slice(0,1000).forEach(x=>{
+  const sn=cleanSnippet(x,{});
+  if(!sn)return;
+  sn.id=uid();sn.locked=false;sn.isStarter=false;sn.createdAt=Date.now();sn.updatedAt=Date.now();
+  state.snippets.unshift(sn);added++;
+ });
+ if(d&&!Array.isArray(d)&&d.collections)state.collections=Array.from(new Set(state.collections.concat(cleanCollections(d.collections)))).slice(0,100);
+ save();renderAll();
+ return added;
 }
 function importBackup(file){
+ if(file.size>25*1024*1024){toast('Import failed - that file is too large to be a CodeVault backup.');return;}
  const r=new FileReader();
- r.onload=()=>{try{
-  const d=JSON.parse(r.result);
-  const arr=Array.isArray(d)?d:(d&&d.snippets);
-  if(!Array.isArray(arr))throw new Error('bad file');
-  let added=0;
-  arr.slice(0,1000).forEach(x=>{
-   const sn=cleanSnippet(x,{});
-   if(!sn)return;
-   sn.id=uid();sn.locked=false;sn.isStarter=false;sn.createdAt=Date.now();sn.updatedAt=Date.now();
-   state.snippets.unshift(sn);added++;
-  });
-  if(d&&!Array.isArray(d)&&d.collections)state.collections=Array.from(new Set(state.collections.concat(cleanCollections(d.collections)))).slice(0,100);
-  save();renderAll();toast('Imported '+added+' snippet(s).');
- }catch(e){toast('Import failed - that file is not a valid CodeVault backup.');}};
+ r.onload=()=>{
+  let d;
+  try{d=JSON.parse(r.result);}catch(e){toast('Import failed - that file is not a valid CodeVault backup.');return;}
+  if(isEncryptedBackup(d)){pendingEncryptedImport=d;openBackupModal('import');return;}
+  try{toast('Imported '+applyImportedBackup(d)+' snippet(s).');}
+  catch(e){toast('Import failed - that file is not a valid CodeVault backup.');}
+ };
+ r.onerror=()=>toast('Import failed - the file could not be read.');
  r.readAsText(file);
 }
 function bulkImportFiles(files){
@@ -450,6 +546,10 @@ function init(){
  $('collFilter').addEventListener('change',renderList);
  $('btnAddCollection').onclick=()=>{const n=$('newCollectionName').value.trim();if(!n)return;if(state.collections.indexOf(n)<0)state.collections.push(n);$('newCollectionName').value='';save();renderAll();toast('Collection added.');};
  $('btnExport').onclick=exportBackup;
+ $('btnBackupOk').onclick=submitBackupModal;
+ $('btnBackupCancel').onclick=closeBackupModal;
+ $('btnBackupPlain').onclick=exportPlainBackup;
+ [$('backupPassword'),$('backupPassword2')].forEach(inp=>inp.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();submitBackupModal();}}));
  $('btnImport').onclick=()=>$('importFile').click();
  $('importFile').addEventListener('change',e=>{if(e.target.files[0])importBackup(e.target.files[0]);e.target.value='';});
  $('btnClearStarter').onclick=()=>{if(confirm('Remove the 5 starter snippets? Your own snippets stay.')){state.snippets=state.snippets.filter(s=>!s.isStarter);save();renderAll();toast('Starter snippets removed.');}};
@@ -483,7 +583,7 @@ function init(){
  $('btnPinCancel').onclick=()=>{$('pinModal').hidden=true;pinAction=null;};
  document.addEventListener('keydown',e=>{
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();$('palette').hidden?openPalette():$('palette').hidden=true;}
-  if(e.key==='Escape'){$('palette').hidden=true;$('editorModal').hidden=true;$('pinModal').hidden=true;$('templateModal').hidden=true;}
+  if(e.key==='Escape'){$('palette').hidden=true;$('editorModal').hidden=true;$('pinModal').hidden=true;$('templateModal').hidden=true;if(!$('backupModal').hidden)closeBackupModal();}
  });
  ['dragover','dragenter'].forEach(ev=>document.addEventListener(ev,e=>{e.preventDefault();$('dropHint').hidden=false;}));
  ['dragleave','drop'].forEach(ev=>document.addEventListener(ev,e=>{if(ev==='dragleave'&&e.relatedTarget)return;$('dropHint').hidden=true;}));

@@ -188,7 +188,7 @@
       <div class="settings-grid">
         <div>
           <div class="row wrap">
-            <button id="btnExport" class="btn small" type="button">Export backup (JSON)</button>
+            <button id="btnExport" class="btn small" type="button">Export backup</button>
             <button id="btnImport" class="btn small" type="button">Import backup</button>
             <input type="file" id="importFile" accept=".json,application/json" hidden>
             <button id="btnClearStarter" class="btn small ghost" type="button">Remove starter snippets</button>
@@ -198,7 +198,7 @@
             <input id="setPin" type="password" inputmode="numeric" maxlength="4" placeholder="Set or change PIN" autocomplete="off"></label>
           <button id="btnRemovePin" class="btn small ghost" type="button" hidden>Remove PIN</button>
           <p class="muted small">The PIN is stored only in this browser as a salted hash — the PIN itself is never saved or shown again. PIN lock only hides code on this device; locked snippets are not encrypted, and the lock does not sync anywhere. There is no account, no cloud sync, and no AI in this version.</p>
-          <p class="muted small">Warning: exported backups are not encrypted and include the full code of locked snippets. Keep backup files private.</p>
+          <p class="muted small">Backups are password-encrypted by default. A plain (unencrypted) backup includes the full code of locked snippets in readable form, so keep plain backup files private. If you forget an encrypted backup's password, it cannot be opened or recovered.</p>
           <p class="muted small">Drop code files anywhere on this page to bulk-import them as snippets.</p>
         </div>
         <div>
@@ -279,6 +279,19 @@
       <button class="btn tpl" data-tpl="c">C — main</button>
     </div>
     <p class="muted small">A template opens the editor with the code filled in. Edit the title and save it as your own snippet.</p>
+  </div>
+</div>
+
+<!-- Backup password prompt (encrypted export / import) -->
+<div id="backupModal" class="modal" hidden>
+  <div class="modal-box small">
+    <h2 id="backupTitle">Export encrypted backup</h2>
+    <p class="muted" id="backupText"></p>
+    <label class="field"><span>Backup password</span><input id="backupPassword" type="password" autocomplete="new-password" placeholder="Backup password"></label>
+    <label class="field" id="backupConfirmField"><span>Confirm password</span><input id="backupPassword2" type="password" autocomplete="new-password" placeholder="Type the password again"></label>
+    <p id="backupError" class="error" hidden></p>
+    <div class="row wrap"><button id="btnBackupOk" class="btn primary" type="button">Export encrypted backup</button><button id="btnBackupCancel" class="btn ghost" type="button">Cancel</button></div>
+    <div class="row wrap"><button id="btnBackupPlain" class="btn small ghost" type="button">Export plain backup without encryption</button></div>
   </div>
 </div>
 
