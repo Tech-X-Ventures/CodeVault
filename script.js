@@ -204,7 +204,7 @@ function renderList(){
   const fileNames=(s.files||[]).map(f=>esc(f.name)).join(', ');
   const fileLabel=(s.files||[]).length>1?esc(s.files[0].name)+' +'+((s.files||[]).length-1)+' more':(fileNames||'main');
   const codeInner=locked?esc(mainCode(s).slice(0,200)):codeLinesHtml(mainCode(s));
-  const codeHtml='<div class="code-block"><div class="code-head"><span class="file-name">'+fileLabel+'</span><span class="lang">'+esc(s.language)+'</span><span class="spacer"></span>'+(locked?'<span class="muted small">Locked</span>':'<button class="btn small" data-act="copy" data-id="'+esc(s.id)+'">Copy</button>'+(s.language==='JavaScript'?'<button class="btn small" data-act="run" data-id="'+esc(s.id)+'">Run</button>':''))+'</div><pre class="code'+(locked?' locked-code':'')+'">'+codeInner+'</pre></div>';
+  const codeHtml='<div class="code-block"><div class="code-head"><span class="file-name">'+fileLabel+'</span><span class="lang">'+esc(s.language)+'</span><span class="spacer"></span>'+(locked?'<span class="muted small">Locked</span>':'<button class="btn small" data-act="copy" data-id="'+esc(s.id)+'">Copy</button>'+(['JavaScript','Python','HTML/CSS'].includes(s.language)?'<button class="btn small" data-act="run" data-id="'+esc(s.id)+'">Run</button>':''))+'</div><pre class="code'+(locked?' locked-code':'')+'">'+codeInner+'</pre></div>';
   return '<article class="snippet'+(s.pinned?' pinned':'')+'" data-id="'+esc(s.id)+'">'
   +'<div class="snippet-head"><div><span class="lang">'+esc(s.language)+'</span> <strong>'+esc(s.title)+'</strong> '+(s.isStarter?'<span class="tag">Starter</span>':'')+(s.pinned?' <span class="tag">Pinned</span>':'')+(s.favourite?' <span class="tag">★ Favourite</span>':'')+(s.locked?' <span class="tag">Locked</span>':'')+(s.revision?' <span class="tag">Revision</span>':'')+'</div><span class="muted small">'+esc(s.collection||'')+'</span></div>'
   +(s.description?'<p>'+esc(s.description)+'</p>':'')
@@ -218,7 +218,7 @@ function renderList(){
   +'<button class="btn small" data-act="dup" data-id="'+esc(s.id)+'">Duplicate</button>'
   +'<button class="btn small" data-act="fav" data-id="'+esc(s.id)+'">'+(s.favourite?'★ Unfavourite':'☆ Favourite')+'</button>'
   +'<button class="btn small" data-act="pin" data-id="'+esc(s.id)+'">'+(s.pinned?'Unpin':'Pin')+'</button>'
-  +(s.language==='JavaScript'?'<button class="btn small" data-act="run" data-id="'+esc(s.id)+'">▶ Run</button>':'')
+  +(['JavaScript','Python','HTML/CSS'].includes(s.language)?'<button class="btn small" data-act="run" data-id="'+esc(s.id)+'">▶ Run</button>':'')
   +'<button class="btn small" data-act="img" data-id="'+esc(s.id)+'">Save as image</button>'
   +'<button class="btn small" data-act="embed" data-id="'+esc(s.id)+'">Embed code</button>'
   +'<button class="btn small" data-act="print" data-id="'+esc(s.id)+'">Print / PDF</button>'
@@ -235,7 +235,7 @@ function handleAction(act,id){
  if(act==='fav'){s.favourite=!s.favourite;if(s.favourite)markOnboard('fav');save();renderAll();checkBadges();return;}
  if(act==='pin'){s.pinned=!s.pinned;save();renderAll();return;}
  if(act==='del'){if(confirm('Delete "'+s.title+'"? This cannot be undone.')){state.snippets=state.snippets.filter(x=>x.id!==id);save();renderAll();toast('Deleted.');}return;}
- if(act==='run'){runSnippet(s);return;}
+ if(act==='run'){requestUnlock(s,()=>{if(s.language==='Python')runPython(s);else if(s.language==='HTML/CSS')previewHtml(s);else runSnippet(s);});return;}
  if(act==='img'){requestUnlock(s,()=>snippetToImage(s));return;}
  if(act==='embed'){const code='<pre><code>'+esc(mainCode(s))+'</code></pre>';copyText(code,'Embed code copied. Paste it in your blog or docs.');return;}
  if(act==='print'){requestUnlock(s,()=>printSnippet(s));return;}
@@ -274,6 +274,100 @@ function runSnippet(s){
  frame.srcdoc='<!DOCTYPE html><html><head><meta charset="UTF-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\' \'unsafe-eval\'"></head><body><script>'+RUNNER_CODE+'<\/script></body></html>';
  out.appendChild(frame);
 }
+
+/* ---- Python compiler (Pyodide in a Web Worker, no server) ----
+   Pyodide is lazy-loaded from a pinned CDN version only on the first
+   Python Run, inside a worker so an infinite loop can be terminated
+   without freezing the page. The worker has no access to this page's
+   DOM or localStorage. */
+const PYODIDE_VERSION='0.26.4';
+const PYODIDE_CDN='https://cdn.jsdelivr.net/pyodide/v'+PYODIDE_VERSION+'/full/';
+const PY_WORKER_CODE=[
+"let pyodide=null,loading=null;",
+"async function ensure(){if(pyodide)return pyodide;if(!loading){loading=(async()=>{importScripts('"+PYODIDE_CDN+"pyodide.js');pyodide=await loadPyodide({indexURL:'"+PYODIDE_CDN+"'});return pyodide;})();}return loading;}",
+"self.onmessage=async e=>{const d=e.data;if(!d||d.type!=='run-python')return;let out='',err='';try{const py=await ensure();self.postMessage({type:'python-loaded',token:d.token});const lines=String(d.stdin||'').split('\\n');let li=0;py.setStdout({batched:t=>{out+=t+'\\n';}});py.setStderr({batched:t=>{err+=t+'\\n';}});py.setStdin({stdin:()=>li<lines.length?lines[li++]:null});await py.runPythonAsync(d.code);self.postMessage({type:'python-result',token:d.token,output:out,error:err});}catch(ex){self.postMessage({type:'python-result',token:d.token,output:out,error:err+String((ex&&ex.message)||ex)});}};"
+].join('\n');
+let pyWorker=null,pyWorkerUrl=null,pyLoaded=false;
+function getPyWorker(){
+ if(pyWorker)return pyWorker;
+ pyWorkerUrl=URL.createObjectURL(new Blob([PY_WORKER_CODE],{type:'text/javascript'}));
+ pyWorker=new Worker(pyWorkerUrl);
+ return pyWorker;
+}
+function killPyWorker(){if(pyWorker){pyWorker.terminate();pyWorker=null;}if(pyWorkerUrl){URL.revokeObjectURL(pyWorkerUrl);pyWorkerUrl=null;}pyLoaded=false;}
+function runPython(s){
+ markOnboard('run');
+ const out=$('out-'+s.id);if(!out)return;
+ const code=mainCode(s);
+ out.innerHTML='';
+ const pre=document.createElement('pre');pre.className='code';
+ const needsInput=/\binput\s*\(/.test(code);
+ function execute(stdinText){
+  pre.textContent=pyLoaded?'\u25b6 Running Python\u2026':'\u25b6 Loading Python\u2026 (first run downloads the Python runtime, this can take a few seconds)';
+  if(!pre.parentNode)out.appendChild(pre);
+  const token=String(Date.now())+'-'+Math.random().toString(36).slice(2);
+  let done=false,execTimer=null;
+  const worker=getPyWorker();
+  function finish(text){if(done)return;done=true;if(execTimer)clearTimeout(execTimer);clearTimeout(loadTimer);worker.removeEventListener('message',onMessage);pre.textContent=text;}
+  function onMessage(e){
+   const d=e.data;if(!d||d.token!==token)return;
+   if(d.type==='python-loaded'){pyLoaded=true;pre.textContent='\u25b6 Running Python\u2026';execTimer=setTimeout(()=>{killPyWorker();finish('\u25b6 Error:\nTimed out after 10 seconds. The code may contain an infinite loop.');},10000);return;}
+   if(d.type==='python-result'){
+    const output=cleanStr(d.output||'',20000,'').replace(/\n+$/,'');
+    const error=cleanStr(d.error||'',5000,'').replace(/\n+$/,'');
+    if(error&&!output)finish('\u25b6 Error:\n'+error);
+    else finish('\u25b6 Output:\n'+(output||'(no output)')+(error?'\n\u25b6 Error:\n'+error:''));
+   }
+  }
+  worker.addEventListener('message',onMessage);
+  worker.onerror=()=>{killPyWorker();finish('\u25b6 Error:\nPython runtime failed to load. Check your internet connection and try again.');};
+  const loadTimer=setTimeout(()=>{if(!pyLoaded){killPyWorker();finish('\u25b6 Error:\nPython runtime took too long to load. Check your internet connection and try again.');}},60000);
+  worker.postMessage({type:'run-python',token:token,code:code,stdin:stdinText||''});
+ }
+ if(needsInput){
+  const label=document.createElement('label');label.className='field';
+  label.innerHTML='<span>Program input (one value per line, for input())</span>';
+  const ta=document.createElement('textarea');ta.className='stdin-box';ta.rows=3;ta.placeholder='Type input values here, one per line';
+  const btn=document.createElement('button');btn.className='btn small';btn.type='button';btn.textContent='\u25b6 Run Python';
+  btn.onclick=()=>execute(ta.value);
+  label.appendChild(ta);out.appendChild(label);out.appendChild(btn);out.appendChild(pre);
+  pre.textContent='\u25b6 Ready. Add input above, then run.';
+  ta.focus();
+ }else{
+  out.appendChild(pre);execute('');
+ }
+}
+/* ---- HTML/CSS live preview in a sandboxed iframe (opaque origin) ---- */
+function previewHtml(s){
+ markOnboard('run');
+ const out=$('out-'+s.id);if(!out)return;
+ out.innerHTML='';
+ const files=(s.files&&s.files.length)?s.files:[{name:'main',code:s.code||''}];
+ const htmlFile=files.find(f=>/\.html?$/i.test(f.name))||files[0];
+ const css=files.filter(f=>/\.css$/i.test(f.name)).map(f=>f.code).join('\n');
+ const js=files.filter(f=>/\.js$/i.test(f.name)).map(f=>f.code).join('\n');
+ let doc=htmlFile.code||'';
+ const isFullDoc=/<html[\s>]/i.test(doc);
+ if(!isFullDoc){
+  const looksCss=!/<[a-z][\s\S]*>/i.test(doc)&&/[{}]/.test(doc);
+  doc='<!DOCTYPE html><html><head><meta charset="UTF-8">'+(looksCss?'<style>'+doc.replace(/<\/style/gi,'<\\/style')+'</style>':'')+'</head><body>'+(looksCss?'<h1>Preview</h1><p>Your CSS is applied to this sample page.</p><button>Button</button>':doc)+'</body></html>';
+ }
+ if(css&&isFullDoc){
+  const styleTag='<style>'+css.replace(/<\/style/gi,'<\\/style')+'</style>';
+  doc=/<\/head>/i.test(doc)?doc.replace(/<\/head>/i,styleTag+'</head>'):styleTag+doc;
+ }
+ if(js){
+  const scriptTag='<script>'+js.replace(/<\/script/gi,'<\\/script')+'<\/script>';
+  doc=/<\/body>/i.test(doc)?doc.replace(/<\/body>/i,scriptTag+'</body>'):doc+scriptTag;
+ }
+ const label=document.createElement('div');label.className='preview-label';label.textContent='\u25b6 Preview';
+ const frame=document.createElement('iframe');
+ frame.className='preview-frame';frame.title='HTML preview';
+ frame.setAttribute('sandbox','allow-scripts');
+ frame.srcdoc=doc;
+ out.appendChild(label);out.appendChild(frame);
+}
+
 function snippetToImage(s){
  const code=mainCode(s);const lines=code.split('\n').slice(0,30);
  const c=document.createElement('canvas');c.width=900;c.height=60+lines.length*22+40;

@@ -316,6 +316,9 @@ pre.code .fn{color:#ffffff}
 .file-tabs button.active{border-color:var(--text);color:var(--text)}
 .run-out{margin-top:8px}
 .run-out pre.code{margin-top:0}
+.stdin-box{width:100%;box-sizing:border-box;font-family:var(--mono);font-size:var(--code-font);padding:10px 12px;border:1px solid var(--border-strong);border-radius:12px;background:var(--surface);color:var(--text);margin:6px 0}
+.preview-label{font-family:var(--mono);font-size:var(--code-font);margin:4px 0 6px}
+.preview-frame{width:100%;height:320px;border:1px solid var(--border-strong);border-radius:16px;background:#ffffff}
 .transactions-empty,#emptyState{padding:14px;border-radius:14px;background:var(--surface2);color:var(--muted);font-size:13px;line-height:1.5;margin:0}
 .drop-hint{border:1px dashed var(--border-strong);border-radius:16px;padding:24px;text-align:center;color:var(--muted);margin:0 0 14px;font-size:13px}
 
