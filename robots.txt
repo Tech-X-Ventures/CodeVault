@@ -1,3 +1,3 @@
 User-agent: *
 Allow: /
-Sitemap: https://codevault-techx.pages.dev/sitemap.xml
+Sitemap: https://tech-x-ventures.github.io/CodeVault/sitemap.xml
