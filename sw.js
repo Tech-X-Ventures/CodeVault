@@ -1,11 +1,11 @@
-/* CodeVault service worker v4.
+/* CodeVault service worker v5.
    - Navigation / HTML: network-first, so updates are picked up, with the
      cached page as an offline fallback.
    - Static assets (same-origin): cache-first, refreshed from the network
      on a cache miss.
    - Cross-origin and opaque responses are never cached, and activation
      only deletes old codevault-* caches, never other apps' caches. */
-const CACHE='codevault-v4';
+const CACHE='codevault-v5';
 const FILES=['./','./index.html','./styles.css','./script.js','./manifest.json','./og.png'];
 self.addEventListener('install',e=>{
  e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES)).catch(()=>{}));
