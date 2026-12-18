@@ -326,7 +326,9 @@ pre.code .fn{color:#ffffff}
 #editorModal .modal-box{width:min(1120px,100%)}
 .editor-split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start;margin:8px 0}
 .editor-pane{min-width:0}
-.editor-pane-head{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:32px;margin-bottom:4px;font-size:13px}
+.editor-pane-head{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:32px;margin-bottom:4px;font-size:13px;position:relative}
+.editor-pane-head strong{flex:0 1 auto;min-width:0;white-space:nowrap}
+.editor-pane-head .btn{flex:0 0 auto;margin-left:auto;position:static;transform:none}
 .editor-out{margin-top:0;border:1px solid var(--border);border-radius:12px;background:var(--surface2);min-height:296px;overflow:hidden}
 .editor-out .run-placeholder{margin:0;padding:12px;color:var(--muted);font-size:13px}
 .editor-out pre.code{border-radius:0;max-height:340px;min-height:296px}

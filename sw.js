@@ -1,14 +1,14 @@
-/* CodeVault service worker v7.
+/* CodeVault service worker v8.
    - Navigation / HTML: network-first, so updates are picked up, with the
      cached page as an offline fallback.
    - Static assets (same-origin): cache-first, refreshed from the network
      on a cache miss.
    - Cross-origin and opaque responses are never cached, and activation
      only deletes old codevault-* caches, never other apps' caches. */
-const CACHE='codevault-v7';
-const FILES=['./','./index.html','./styles.css','./script.js','./manifest.json','./og.png'];
+const CACHE='codevault-v8';
+const FILES=['./','./index.html','./styles.css?v=8','./script.js?v=8','./manifest.json','./og.png'];
 self.addEventListener('install',e=>{
- e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES)).catch(()=>{}));
+ e.waitUntil(caches.open(CACHE).then(c=>Promise.all(FILES.map(u=>fetch(u,{cache:'reload'}).then(res=>{if(cacheable(res))return c.put(u,res);}).catch(()=>{})))));
  self.skipWaiting();
 });
 self.addEventListener('activate',e=>{
@@ -23,12 +23,12 @@ self.addEventListener('fetch',e=>{
  let url;
  try{url=new URL(req.url);}catch(err){return;}
  if(url.origin!==self.location.origin)return;
- const isNavigation=req.mode==='navigate'||(req.headers.get('accept')||'').indexOf('text/html')>=0;
+ const isNavigation=req.mode==='navigate'||(req.headers.get('accept')||'').indexOf('text/html')>=0||/\.(?:js|css)$/.test(url.pathname);
  if(isNavigation){
   e.respondWith(fetch(req).then(res=>{
    if(cacheable(res)){const copy=res.clone();caches.open(CACHE).then(c=>c.put(req,copy)).catch(()=>{});}
    return res;
-  }).catch(()=>caches.match(req).then(r=>r||caches.match('./index.html'))));
+  }).catch(()=>caches.match(req,{ignoreSearch:true}).then(r=>r||caches.match('./index.html'))));
   return;
  }
  e.respondWith(caches.match(req).then(cached=>{

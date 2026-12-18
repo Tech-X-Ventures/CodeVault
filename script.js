@@ -285,16 +285,33 @@ const PYODIDE_CDN='https://cdn.jsdelivr.net/pyodide/v'+PYODIDE_VERSION+'/full/';
 const PY_WORKER_CODE=[
 "let pyodide=null,loading=null;",
 "async function ensure(){if(pyodide)return pyodide;if(!loading){loading=(async()=>{importScripts('"+PYODIDE_CDN+"pyodide.js');pyodide=await loadPyodide({indexURL:'"+PYODIDE_CDN+"'});return pyodide;})();}return loading;}",
-"self.onmessage=async e=>{const d=e.data;if(!d||d.type!=='run-python')return;let out='',err='';try{const py=await ensure();self.postMessage({type:'python-loaded',token:d.token});const lines=String(d.stdin||'').split('\\n');let li=0;py.setStdout({batched:t=>{out+=t+'\\n';}});py.setStderr({batched:t=>{err+=t+'\\n';}});py.setStdin({stdin:()=>li<lines.length?lines[li++]:null});await py.runPythonAsync(d.code);self.postMessage({type:'python-result',token:d.token,output:out,error:err});}catch(ex){self.postMessage({type:'python-result',token:d.token,output:out,error:err+String((ex&&ex.message)||ex)});}};"
+"self.onmessage=async e=>{const d=e.data;if(d&&d.type==='preload-python'){try{await ensure();self.postMessage({type:'python-preloaded',token:d.token});}catch(ex){self.postMessage({type:'python-preload-error',token:d.token,error:String((ex&&ex.message)||ex)});}return;}if(!d||d.type!=='run-python')return;let out='',err='';try{const py=await ensure();self.postMessage({type:'python-loaded',token:d.token});const lines=String(d.stdin||'').split('\\n');let li=0;py.setStdout({batched:t=>{out+=t+'\\n';}});py.setStderr({batched:t=>{err+=t+'\\n';}});py.setStdin({stdin:()=>li<lines.length?lines[li++]:null});await py.runPythonAsync(d.code);self.postMessage({type:'python-result',token:d.token,output:out,error:err});}catch(ex){self.postMessage({type:'python-result',token:d.token,output:out,error:err+String((ex&&ex.message)||ex)});}};"
 ].join('\n');
-let pyWorker=null,pyWorkerUrl=null,pyLoaded=false;
+let pyWorker=null,pyWorkerUrl=null,pyLoaded=false,pyPreloading=false;
 function getPyWorker(){
  if(pyWorker)return pyWorker;
  pyWorkerUrl=URL.createObjectURL(new Blob([PY_WORKER_CODE],{type:'text/javascript'}));
  pyWorker=new Worker(pyWorkerUrl);
  return pyWorker;
 }
-function killPyWorker(){if(pyWorker){pyWorker.terminate();pyWorker=null;}if(pyWorkerUrl){URL.revokeObjectURL(pyWorkerUrl);pyWorkerUrl=null;}pyLoaded=false;}
+function killPyWorker(){if(pyWorker){pyWorker.terminate();pyWorker=null;}if(pyWorkerUrl){URL.revokeObjectURL(pyWorkerUrl);pyWorkerUrl=null;}pyLoaded=false;pyPreloading=false;}
+function setEditorResultPlaceholder(text){const eo=$('out-editor');if(!eo)return;const ph=eo.querySelector('.run-placeholder');if(ph)ph.textContent=text;}
+function preloadPython(){
+ if(pyLoaded){setEditorResultPlaceholder('Python is ready. Press Run and the result will appear here.');return;}
+ if(pyPreloading)return;
+ pyPreloading=true;
+ setEditorResultPlaceholder('Loading Python in the background\u2026 You can write code now; press Run when ready.');
+ try{
+  const worker=getPyWorker();
+  const onPreload=e=>{
+   const d=e.data;if(!d||d.token!=='preload')return;
+   if(d.type==='python-preloaded'){pyLoaded=true;pyPreloading=false;worker.removeEventListener('message',onPreload);setEditorResultPlaceholder('Python is ready. Press Run and the result will appear here.');}
+   else if(d.type==='python-preload-error'){pyPreloading=false;worker.removeEventListener('message',onPreload);setEditorResultPlaceholder('Python could not load yet. Press Run to try again.');}
+  };
+  worker.addEventListener('message',onPreload);
+  worker.postMessage({type:'preload-python',token:'preload'});
+ }catch(e){pyPreloading=false;setEditorResultPlaceholder('Python could not load yet. Press Run to try again.');}
+}
 function runPython(s){
  markOnboard('run');
  const out=$('out-'+s.id);if(!out)return;
@@ -371,16 +388,21 @@ function previewHtml(s){
 /* Run the code currently in the editor (saved or not) into the result
    panel beside it. The temp snippet id 'editor' matches #out-editor. */
 function runEditorCode(){
- currentFiles[currentFileIdx].code=$('fCode').value;
- const lang=$('fLang').value;
- const temp={id:'editor',language:lang,code:mainCode({files:currentFiles}),files:JSON.parse(JSON.stringify(currentFiles))};
- if(!temp.code.trim()){toast('Write some code first, then press Run.');return;}
- if(lang==='Python')runPython(temp);
- else if(lang==='HTML/CSS')previewHtml(temp);
- else if(lang==='JavaScript')runSnippet(temp);
- else{
-  const out=$('out-editor');
-  if(out)out.innerHTML='<p class="run-placeholder">Running '+esc(lang)+' needs a server compiler, so it is not available here. Python, JavaScript and HTML/CSS run in your browser.</p>';
+ const out=$('out-editor');
+ try{
+  if(!Array.isArray(currentFiles)||!currentFiles.length)currentFiles=[{name:'main',code:''}];
+  if(!currentFiles[currentFileIdx])currentFileIdx=0;
+  currentFiles[currentFileIdx].code=$('fCode').value;
+  const lang=$('fLang').value;
+  const temp={id:'editor',language:lang,code:mainCode({files:currentFiles}),files:JSON.parse(JSON.stringify(currentFiles))};
+  if(!temp.code.trim()){toast('Write some code first, then press Run.');return;}
+  if(out)out.innerHTML='<p class="run-placeholder">Running '+esc(lang)+'\u2026</p>';
+  if(lang==='Python')runPython(temp);
+  else if(lang==='HTML/CSS')previewHtml(temp);
+  else if(lang==='JavaScript')runSnippet(temp);
+  else if(out)out.innerHTML='<p class="run-placeholder">Running '+esc(lang)+' needs a server compiler, so it is not available here. Python, JavaScript and HTML/CSS run in your browser.</p>';
+ }catch(err){
+  if(out)out.innerHTML='<pre class="code">\u25b6 Error:\n'+esc(String((err&&err.message)||err))+'</pre>';
  }
 }
 function snippetToImage(s){
@@ -425,6 +447,7 @@ function openEditor(s){
  $('detectHint').textContent='';renderComments();renderFileTabs();
  const eo=$('out-editor');if(eo)eo.innerHTML='<p class="run-placeholder">Press Run and the result will appear here.</p>';
  $('editorModal').hidden=false;$('fTitle').focus();
+ if($('fLang').value==='Python')preloadPython();
 }
 function renderComments(){$('commentList').innerHTML=currentComments.map((c,i)=>'<li>Line '+esc(c.line)+': '+esc(c.text)+' <button type="button" class="btn small" data-cdel="'+i+'">Remove</button></li>').join('');document.querySelectorAll('[data-cdel]').forEach(b=>b.onclick=()=>{currentComments.splice(Number(b.dataset.cdel),1);renderComments();});}
 function formatCode(code,lang){
@@ -628,11 +651,11 @@ function init(){
  $('btnHideOnboard').onclick=()=>{$('onboardingCard').style.display='none';};
  $('btnCloseEditor').onclick=()=>{$('editorModal').hidden=true;};
  $('btnCancelEdit').onclick=()=>{$('editorModal').hidden=true;};
- $('btnRunEditor').onclick=runEditorCode;
+ $('fLang').addEventListener('change',()=>{if($('fLang').value==='Python')preloadPython();});
  $('btnAddFile').onclick=()=>{currentFiles[currentFileIdx].code=$('fCode').value;const name=prompt('File name (e.g. utils.py):','file'+(currentFiles.length+1));if(name){currentFiles.push({name:name,code:''});currentFileIdx=currentFiles.length-1;renderFileTabs();}};
  $('btnFormat').onclick=()=>{currentFiles[currentFileIdx].code=$('fCode').value;$('fCode').value=formatCode($('fCode').value,$('fLang').value);currentFiles[currentFileIdx].code=$('fCode').value;updateEditorLines();toast('Code formatted (basic indent).');};
  $('btnAddComment').onclick=()=>{const ln=Number($('cLine').value),tx=$('cText').value.trim();if(!ln||!tx){toast('Enter a line number and comment text.');return;}currentComments.push({line:ln,text:tx});$('cLine').value='';$('cText').value='';renderComments();};
- $('fCode').addEventListener('paste',()=>{setTimeout(()=>{const d=detectLanguage($('fCode').value);if(d&&d!==$('fLang').value){$('detectHint').textContent='Detected: '+d+' — language updated.';$('fLang').value=d;}},50);});
+ $('fCode').addEventListener('paste',()=>{setTimeout(()=>{const d=detectLanguage($('fCode').value);if(d&&d!==$('fLang').value){$('detectHint').textContent='Detected: '+d+' — language updated.';$('fLang').value=d;if(d==='Python')preloadPython();}},50);});
  $('fCode').addEventListener('keydown',e=>{if(e.key==='Tab'){e.preventDefault();const s=$('fCode');const tab=' '.repeat(state.settings.tabSize||4);const a=s.selectionStart;s.value=s.value.slice(0,a)+tab+s.value.slice(s.selectionEnd);s.selectionStart=s.selectionEnd=a+tab.length;updateEditorLines();}});
  $('fCode').addEventListener('input',updateEditorLines);
  $('fCode').addEventListener('scroll',()=>{const g=$('codeGutter');if(g)g.scrollTop=$('fCode').scrollTop;});
@@ -683,7 +706,7 @@ function init(){
  $('btnCloseStudy').onclick=()=>{$('studyPanel').hidden=true;};
  $('btnTemplates').onclick=()=>{$('templateModal').hidden=true===false?'':'';$('templateModal').hidden=false;};
  $('btnCloseTemplates').onclick=()=>{$('templateModal').hidden=true;};
- document.querySelectorAll('.tpl').forEach(b=>b.onclick=()=>{const t=TEMPLATES[b.dataset.tpl];if(!t)return;$('templateModal').hidden=true;openEditor(null);$('fTitle').value=t.title;$('fLang').value=t.language;currentFiles=[{name:'main',code:t.code}];currentFileIdx=0;renderFileTabs();});
+ document.querySelectorAll('.tpl').forEach(b=>b.onclick=()=>{const t=TEMPLATES[b.dataset.tpl];if(!t)return;$('templateModal').hidden=true;openEditor(null);$('fTitle').value=t.title;$('fLang').value=t.language;currentFiles=[{name:'main',code:t.code}];currentFileIdx=0;renderFileTabs();if(t.language==='Python')preloadPython();});
  $('btnPinOk').onclick=async ()=>{
   let ok=false;
   try{ok=await verifyPin($('pinInput').value);}catch(e){ok=false;}
@@ -699,6 +722,7 @@ function init(){
  ['dragover','dragenter'].forEach(ev=>document.addEventListener(ev,e=>{e.preventDefault();$('dropHint').hidden=false;}));
  ['dragleave','drop'].forEach(ev=>document.addEventListener(ev,e=>{if(ev==='dragleave'&&e.relatedTarget)return;$('dropHint').hidden=true;}));
  document.addEventListener('drop',e=>{e.preventDefault();const fs=e.dataTransfer&&e.dataTransfer.files;if(fs&&fs.length)bulkImportFiles(fs);});
- if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0){navigator.serviceWorker.register('sw.js').catch(()=>{});}
+ if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0){navigator.serviceWorker.register('sw.js?v=8',{updateViaCache:'none'}).catch(()=>{});}
 }
+document.addEventListener('click',e=>{if(e.target&&e.target.closest&&e.target.closest('#btnRunEditor'))runEditorCode();});
 document.addEventListener('DOMContentLoaded',init);
