@@ -368,6 +368,21 @@ function previewHtml(s){
  out.appendChild(label);out.appendChild(frame);
 }
 
+/* Run the code currently in the editor (saved or not) into the result
+   panel beside it. The temp snippet id 'editor' matches #out-editor. */
+function runEditorCode(){
+ currentFiles[currentFileIdx].code=$('fCode').value;
+ const lang=$('fLang').value;
+ const temp={id:'editor',language:lang,code:mainCode({files:currentFiles}),files:JSON.parse(JSON.stringify(currentFiles))};
+ if(!temp.code.trim()){toast('Write some code first, then press Run.');return;}
+ if(lang==='Python')runPython(temp);
+ else if(lang==='HTML/CSS')previewHtml(temp);
+ else if(lang==='JavaScript')runSnippet(temp);
+ else{
+  const out=$('out-editor');
+  if(out)out.innerHTML='<p class="run-placeholder">Running '+esc(lang)+' needs a server compiler, so it is not available here. Python, JavaScript and HTML/CSS run in your browser.</p>';
+ }
+}
 function snippetToImage(s){
  const code=mainCode(s);const lines=code.split('\n').slice(0,30);
  const c=document.createElement('canvas');c.width=900;c.height=60+lines.length*22+40;
@@ -408,6 +423,7 @@ function openEditor(s){
  $('fTags').value=s?(s.tags||[]).join(', '):'';$('fDesc').value=s?s.description:'';
  $('fNotes').value=s?s.notes:'';$('fRevision').checked=!!(s&&s.revision);$('fLocked').checked=!!(s&&s.locked);
  $('detectHint').textContent='';renderComments();renderFileTabs();
+ const eo=$('out-editor');if(eo)eo.innerHTML='<p class="run-placeholder">Press Run and the result will appear here.</p>';
  $('editorModal').hidden=false;$('fTitle').focus();
 }
 function renderComments(){$('commentList').innerHTML=currentComments.map((c,i)=>'<li>Line '+esc(c.line)+': '+esc(c.text)+' <button type="button" class="btn small" data-cdel="'+i+'">Remove</button></li>').join('');document.querySelectorAll('[data-cdel]').forEach(b=>b.onclick=()=>{currentComments.splice(Number(b.dataset.cdel),1);renderComments();});}
@@ -612,6 +628,7 @@ function init(){
  $('btnHideOnboard').onclick=()=>{$('onboardingCard').style.display='none';};
  $('btnCloseEditor').onclick=()=>{$('editorModal').hidden=true;};
  $('btnCancelEdit').onclick=()=>{$('editorModal').hidden=true;};
+ $('btnRunEditor').onclick=runEditorCode;
  $('btnAddFile').onclick=()=>{currentFiles[currentFileIdx].code=$('fCode').value;const name=prompt('File name (e.g. utils.py):','file'+(currentFiles.length+1));if(name){currentFiles.push({name:name,code:''});currentFileIdx=currentFiles.length-1;renderFileTabs();}};
  $('btnFormat').onclick=()=>{currentFiles[currentFileIdx].code=$('fCode').value;$('fCode').value=formatCode($('fCode').value,$('fLang').value);currentFiles[currentFileIdx].code=$('fCode').value;updateEditorLines();toast('Code formatted (basic indent).');};
  $('btnAddComment').onclick=()=>{const ln=Number($('cLine').value),tx=$('cText').value.trim();if(!ln||!tx){toast('Enter a line number and comment text.');return;}currentComments.push({line:ln,text:tx});$('cLine').value='';$('cText').value='';renderComments();};

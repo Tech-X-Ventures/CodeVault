@@ -322,6 +322,25 @@ pre.code .fn{color:#ffffff}
 .transactions-empty,#emptyState{padding:14px;border-radius:14px;background:var(--surface2);color:var(--muted);font-size:13px;line-height:1.5;margin:0}
 .drop-hint{border:1px dashed var(--border-strong);border-radius:16px;padding:24px;text-align:center;color:var(--muted);margin:0 0 14px;font-size:13px}
 
+/* ---------- Editor split: code left, result right ---------- */
+#editorModal .modal-box{width:min(1120px,100%)}
+.editor-split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start;margin:8px 0}
+.editor-pane{min-width:0}
+.editor-pane-head{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:32px;margin-bottom:4px;font-size:13px}
+.editor-out{margin-top:0;border:1px solid var(--border);border-radius:12px;background:var(--surface2);min-height:296px;overflow:hidden}
+.editor-out .run-placeholder{margin:0;padding:12px;color:var(--muted);font-size:13px}
+.editor-out pre.code{border-radius:0;max-height:340px;min-height:296px}
+.editor-out .preview-frame{border:0;border-radius:0;height:296px;display:block}
+.editor-out .preview-label{padding:8px 12px 0}
+.editor-out .field,.editor-out .stdin-box{margin:8px 12px;width:auto}
+.editor-out>.btn{margin:0 12px 12px}
+@media(max-width:760px){
+  .editor-split{grid-template-columns:minmax(0,1fr)}
+  .editor-out{min-height:180px}
+  .editor-out pre.code{min-height:180px}
+  .editor-out .preview-frame{height:260px}
+}
+
 /* ---------- Editor line-number gutter ---------- */
 .editor-code{display:flex;border:1px solid var(--border);border-radius:12px;overflow:hidden;background:var(--surface)}
 .editor-code:focus-within{border-color:var(--border-strong);box-shadow:0 0 0 3px var(--accent-soft)}

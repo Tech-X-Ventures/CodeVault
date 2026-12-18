@@ -231,8 +231,16 @@
       <label class="field"><span>Description</span><input id="fDesc" maxlength="200" placeholder="What does this code do?"></label>
       <div class="row between"><strong>Files</strong><span><button type="button" id="btnAddFile" class="btn small">+ Add file</button> <button type="button" id="btnFormat" class="btn small">Format code</button></span></div>
       <div id="fileTabs" class="file-tabs"></div>
-      <label class="field"><span>Code <em id="detectHint" class="muted"></em></span>
-        <span class="editor-code"><span class="editor-gutter" id="codeGutter" aria-hidden="true">1</span><textarea id="fCode" rows="12" spellcheck="false" placeholder="Paste or write your code here…"></textarea></span></label>
+      <div class="editor-split">
+        <div class="editor-pane">
+          <div class="editor-pane-head"><strong>Code</strong> <em id="detectHint" class="muted"></em></div>
+          <span class="editor-code"><span class="editor-gutter" id="codeGutter" aria-hidden="true">1</span><textarea id="fCode" rows="12" spellcheck="false" placeholder="Paste or write your code here…" aria-label="Code"></textarea></span>
+        </div>
+        <div class="editor-pane">
+          <div class="editor-pane-head"><strong>Result</strong><button type="button" id="btnRunEditor" class="btn small primary">▶ Run</button></div>
+          <div class="run-out editor-out" id="out-editor" aria-live="polite"><p class="run-placeholder">Press Run and the result will appear here.</p></div>
+        </div>
+      </div>
       <label class="field"><span>Notes</span><textarea id="fNotes" rows="3" placeholder="Your own notes — why this works, exam traps, etc."></textarea></label>
       <div class="row">
         <label class="field"><span>Line comment — line no.</span><input id="cLine" type="number" min="1" placeholder="3"></label>
