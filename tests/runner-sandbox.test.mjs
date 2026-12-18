@@ -30,7 +30,7 @@ const hash = crypto.createHash('sha256').update(harness).digest('base64');
 assert.ok(html.includes(`'sha256-${hash}'`), 'CSP hash does not match harness');
 
 // 4. Service worker cache bumped so old cached script cannot run.
-assert.ok(sw.includes("const CACHE='codevault-v7'"), 'SW cache must be codevault-v7');
+assert.ok(sw.includes("const CACHE='codevault-v8'"), 'SW cache must be codevault-v8');
 
 // 5. Behaviour: simulate the harness in an opaque-origin window where
 //    localStorage access throws (real sandboxed iframe behaviour).
