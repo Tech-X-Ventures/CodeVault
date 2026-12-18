@@ -29,5 +29,16 @@ assert.ok(index.includes("connect-src 'self' https://cdn.jsdelivr.net"), 'CSP co
 assert.ok(index.includes("worker-src 'self' blob: https://cdn.jsdelivr.net"), 'CSP worker-src');
 assert.ok(!index.includes('unsafe-inline\'; img') || true);
 
-assert.ok(sw.includes("const CACHE='codevault-v6'"), 'SW v6');
+assert.ok(sw.includes("const CACHE='codevault-v7'"), 'SW v7');
+
+// Split editor: code beside result, Run in editor, placeholder
+const styles = fs.readFileSync(new URL('../styles.css', import.meta.url), 'utf8');
+assert.ok(index.includes('class="editor-split"'), 'editor split layout');
+assert.ok(index.includes('id="btnRunEditor"'), 'editor Run button');
+assert.ok(index.includes('id="out-editor"'), 'editor result panel');
+assert.ok(index.includes('Press Run and the result will appear here.'), 'result placeholder');
+assert.ok(script.includes('function runEditorCode()'), 'editor run function');
+assert.ok(script.includes("$('btnRunEditor').onclick=runEditorCode"), 'editor Run wired');
+assert.ok(styles.includes('.editor-split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)'), 'side-by-side grid');
+assert.ok(/@media\(max-width:760px\)\{[^}]*\.editor-split\{grid-template-columns:minmax\(0,1fr\)\}/s.test(styles), 'mobile stacks');
 console.log('compiler tests passed');
