@@ -7,6 +7,11 @@
       "sizes": "1200x630",
       "src": "og.png",
       "type": "image/png"
+    },
+    {
+      "src": "favicon.png",
+      "sizes": "192x192",
+      "type": "image/png"
     }
   ],
   "name": "CodeVault",
