@@ -722,7 +722,7 @@ function init(){
  ['dragover','dragenter'].forEach(ev=>document.addEventListener(ev,e=>{e.preventDefault();$('dropHint').hidden=false;}));
  ['dragleave','drop'].forEach(ev=>document.addEventListener(ev,e=>{if(ev==='dragleave'&&e.relatedTarget)return;$('dropHint').hidden=true;}));
  document.addEventListener('drop',e=>{e.preventDefault();const fs=e.dataTransfer&&e.dataTransfer.files;if(fs&&fs.length)bulkImportFiles(fs);});
- if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0){navigator.serviceWorker.register('sw.js?v=8',{updateViaCache:'none'}).catch(()=>{});}
+ if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0){navigator.serviceWorker.register('sw.js?v=9',{updateViaCache:'none'}).catch(()=>{});}
 }
 document.addEventListener('click',e=>{if(e.target&&e.target.closest&&e.target.closest('#btnRunEditor'))runEditorCode();});
 document.addEventListener('DOMContentLoaded',init);
