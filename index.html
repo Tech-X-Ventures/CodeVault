@@ -6,7 +6,7 @@
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>CodeVault — Save, Search &amp; Reuse Code Snippets | Tech-X-Ventures</title>
-<meta name="description" content="CodeVault by Tech-X-Ventures: save code snippets, search inside code, run Python, JavaScript and HTML/CSS, revise with flashcards and practice mode. Free, offline, optional sign-in. Your data stays in your browser.">
+<meta name="description" content="CodeVault by Tech-X-Ventures: save code snippets, search inside code, run Python, JavaScript and HTML/CSS, revise with flashcards and practice mode. Free, offline-ready, with optional sign-in to sync across devices, or guest use in your browser.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="CodeVault — Your Code Snippets, Organised">
 <meta property="og:description" content="Save, search, run and revise code snippets. Free, offline, optional sign-in. By Tech-X-Ventures.">
@@ -17,7 +17,7 @@
 <meta property="og:site_name" content="Tech-X-Ventures">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="CodeVault — Your Code Snippets, Organised">
-<meta name="twitter:description" content="Save, search, run and revise code snippets. Free, offline, no login.">
+<meta name="twitter:description" content="Save, search, run and revise code snippets. Free, offline-ready, optional sign-in with sync.">
 <meta name="twitter:image" content="https://tech-x-ventures.github.io/CodeVault/og.png">
 <meta name="theme-color" content="#e9e9e9">
 <link rel="icon" type="image/png" sizes="192x192" href="favicon.png" />
@@ -83,7 +83,7 @@
       <section class="hero-card">
         <div class="date-line">
           <span id="periodLabel">Overview</span>
-          <span class="hero-tag">Offline · No login</span>
+          <span class="hero-tag">Offline-ready · Optional sign-in</span>
         </div>
 
         <div class="hero-content">
@@ -106,7 +106,7 @@
 
         <div class="goal-row">
           <span>Storage</span>
-          <strong>Browser localStorage · no account</strong>
+          <strong>Browser storage · Sign in to sync</strong>
         </div>
 
         <div class="quick-actions">
@@ -186,7 +186,7 @@
     </section>
 
     <section class="panel settings-panel" id="settingsPanel">
-      <div class="panel-head"><h2>Data &amp; settings</h2><span class="section-context">Everything stays in this browser</span></div>
+      <div class="panel-head"><h2>Data &amp; settings</h2><span class="section-context">Guest data stays in this browser</span></div>
       <div class="settings-grid">
         <div>
           <p class="muted small" id="techxAccountStatus">You are using CodeVault as a guest. Your data stays on this device.</p>
@@ -203,7 +203,7 @@
           <label class="field"><span>Lock PIN (4 digits)</span>
             <input id="setPin" type="password" inputmode="numeric" maxlength="4" placeholder="Set or change PIN" autocomplete="off"></label>
           <button id="btnRemovePin" class="btn small ghost" type="button" hidden>Remove PIN</button>
-          <p class="muted small">The PIN is stored only in this browser as a salted hash — the PIN itself is never saved or shown again. PIN lock only hides code on this device; locked snippets are not encrypted, and the lock does not sync anywhere. Signing in is optional and does not sync your snippets; there is no cloud sync and no AI in this version.</p>
+          <p class="muted small">The PIN is stored only in this browser as a salted hash — the PIN itself is never saved or shown again. PIN lock only hides code on this device; locked snippets are not encrypted, and the lock does not sync anywhere. Signing in is optional; when you sign in, your snippets sync to your account. There is no AI in this version.</p>
           <p class="muted small">Backups are password-encrypted by default. A plain (unencrypted) backup includes the full code of locked snippets in readable form, so keep plain backup files private. If you forget an encrypted backup's password, it cannot be opened or recovered.</p>
           <p class="muted small">Drop code files anywhere on this page to bulk-import them as snippets.</p>
         </div>
@@ -218,7 +218,7 @@
       </div>
     </section>
 
-    <p class="muted small app-foot">CodeVault v1.0.0 &middot; Free, offline, optional sign-in. Data stays in your browser (localStorage). <a href="https://tech-x-ventures.github.io/Tech-X-Ventures/" target="_blank" rel="noopener noreferrer">Tech-X-Ventures</a> &middot; <a href="https://github.com/Tech-X-Ventures/CodeVault" target="_blank" rel="noopener noreferrer">GitHub</a> &middot; <a href="mailto:TechXventures@outlook.com">TechXventures@outlook.com</a></p>
+    <p class="muted small app-foot">CodeVault &middot; Free, offline-ready, optional sign-in with sync across devices. <a href="https://tech-x-ventures.github.io/Tech-X-Ventures/" target="_blank" rel="noopener noreferrer">Tech-X-Ventures</a> &middot; <a href="https://github.com/Tech-X-Ventures/CodeVault" target="_blank" rel="noopener noreferrer">GitHub</a> &middot; <a href="mailto:TechXventures@outlook.com">TechXventures@outlook.com</a></p>
   </main>
 </div>
 
@@ -257,7 +257,7 @@
       <label class="chk"><input type="checkbox" id="fRevision"> Mark for exam revision (reminder)</label>
       <label class="chk"><input type="checkbox" id="fLocked"> Lock with PIN (private)</label>
       <div class="row"><button type="submit" class="btn primary">Save snippet</button><button type="button" id="btnCancelEdit" class="btn ghost">Cancel</button></div>
-      <p class="muted small">Saved locally in this browser only. No account, no upload.</p>
+      <p class="muted small">Saved in this browser. Sign in to sync your snippets across devices.</p>
     </form>
   </div>
 </div>
