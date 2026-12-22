@@ -1,5 +1,5 @@
 'use strict';
-/* CodeVault v1 - localStorage only. No login, no cloud, no AI. */
+/* CodeVault v1 - guest data in localStorage; optional sign-in syncs snippets. No AI. */
 const KEY='codevault_v1';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
