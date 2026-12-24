@@ -5,8 +5,8 @@
      on a cache miss.
    - Cross-origin and opaque responses are never cached, and activation
      only deletes old codevault-* caches, never other apps' caches. */
-const CACHE='codevault-v11';
-const FILES=['./','./index.html','./styles.css?v=10','./script.js?v=10','./auth-v3.css','./auth-v3.js','./auth-ui-v3.js','./auth-init-v3.js','./manifest.json','./og.png'];
+const CACHE='codevault-v12';
+const FILES=['./','./index.html','./styles.css?v=10','./script.js?v=10','./auth-v3.css','./auth-v3.js','./auth-ui-v3.js','./auth-init-v3.js','./download-latest.js','./manifest.json','./og.png'];
 self.addEventListener('install',e=>{
  e.waitUntil(caches.open(CACHE).then(c=>Promise.all(FILES.map(u=>fetch(u,{cache:'reload'}).then(res=>{if(cacheable(res))return c.put(u,res);}).catch(()=>{})))));
  self.skipWaiting();

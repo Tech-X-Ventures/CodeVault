@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-eval' https://cdn.jsdelivr.net 'sha256-pggg9KKn1eGMj7//vDsT269zPjPjuIYzuqZ33yGtJQM='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://cdn.jsdelivr.net https://bsszivjcccknkutkeoau.supabase.co; frame-src 'self'; worker-src 'self' blob: https://cdn.jsdelivr.net; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-eval' https://cdn.jsdelivr.net 'sha256-pggg9KKn1eGMj7//vDsT269zPjPjuIYzuqZ33yGtJQM='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://api.github.com https://cdn.jsdelivr.net https://bsszivjcccknkutkeoau.supabase.co; frame-src 'self'; worker-src 'self' blob: https://cdn.jsdelivr.net; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>CodeVault — Save, Search &amp; Reuse Code Snippets | Tech-X-Ventures</title>
@@ -75,6 +75,7 @@
         <button id="btnTheme" class="action-plain" type="button" title="Toggle light / dark" aria-label="Toggle light / dark theme">
           <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><circle class="ic" cx="8" cy="8" r="6"/><path class="ic-fill" d="M8 2a6 6 0 0 1 0 12z"/></svg>
         </button>
+        <a class="techx-download-latest" data-techx-download="CodeVault" href="https://github.com/Tech-X-Ventures/CodeVault/releases/latest" target="_blank" rel="noopener noreferrer" style="--techx-download-bg:#111111" aria-label="Download latest version for Android"><svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v8m0 0L4.8 6.8M8 10l3.2-3.2M3 13.5h10"/></svg><span>Download latest version</span><span class="techx-download-version">Android</span></a>
         <button id="btnNew" class="edit-details-button" type="button">+ New snippet</button>
       </div>
     </header>
@@ -314,5 +315,6 @@
 <script src="auth-v3.js"></script>
 <script src="auth-ui-v3.js"></script>
 <script src="auth-init-v3.js"></script>
+<script src="download-latest.js" defer></script>
 </body>
 </html>
