@@ -9,7 +9,8 @@
    Google or GitHub sign-in when the account has none saved yet. */
 (function () {
   "use strict";
-  var GUEST_KEY = "techx.guest.codevault";
+  // .v2: old guest choice reset once, so sign-in shows first after this update; a new guest choice is respected.
+  var GUEST_KEY = "techx.guest.codevault.v2";
   var CODEVAULT_URL = "https://tech-x-ventures.github.io/CodeVault/";
   var auth = TechXAuth.create({
     projectUrl: "https://bsszivjcccknkutkeoau.supabase.co",
@@ -91,9 +92,10 @@
     phoneGatePendingFor = null;
     enteredFor = null;
     auth.signOut().then(function () {
-      // Stay in the app as a guest; do not reopen the login screen.
-      try { localStorage.setItem(GUEST_KEY, "1"); } catch (e) {}
+      // Sign-in page shows again after sign out.
+      try { localStorage.removeItem(GUEST_KEY); } catch (e) {}
       render(null);
+      login.open(); // sign-in page shows again after sign out
     });
   }
 
