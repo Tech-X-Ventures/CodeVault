@@ -1,5 +1,5 @@
 'use strict';
-/* CodeVault v1 - guest data in localStorage; optional sign-in syncs snippets. No AI. */
+/* CodeVault v1.0.13 - guest use on this device; optional Google or email sign-in syncs snippets. No AI. */
 const KEY='codevault_v1';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -59,6 +59,7 @@ const BADGES=[
  {id:'streak3',label:'3-Day Streak',test:s=>(s.streak.count||0)>=3}
 ];
 const ONBOARD=[
+ {id:'signin',label:'Sign in with Google or an email code (optional; phone number required for an account)'},
  {id:'create',label:'Create your first snippet'},
  {id:'fav',label:'Favourite a snippet'},
  {id:'export',label:'Export a JSON backup'},

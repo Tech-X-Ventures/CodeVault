@@ -6,7 +6,7 @@
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>CodeVault — Save, Search &amp; Reuse Code Snippets | Tech-X-Ventures</title>
-<meta name="description" content="CodeVault by Tech-X-Ventures: save code snippets, search inside code, run Python, JavaScript and HTML/CSS, revise with flashcards and practice mode. Free, offline-ready, with optional sign-in to sync across devices, or guest use in your browser.">
+<meta name="description" content="CodeVault by Tech-X-Ventures: save code snippets, search inside code, run Python, JavaScript and HTML/CSS, revise with flashcards and practice mode. Free, offline-ready, with optional Google or email sign-in to sync across devices, or guest use.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="CodeVault — Your Code Snippets, Organised">
 <meta property="og:description" content="Save, search, run and revise code snippets. Free, offline, optional sign-in. By Tech-X-Ventures.">
@@ -24,7 +24,7 @@
   <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png" />
 <link rel="manifest" href="manifest.json">
 <link rel="stylesheet" href="styles.css?v=10">
-<link rel="stylesheet" href="auth-v3.css">
+<link rel="stylesheet" href="auth-v4.css">
 </head>
 <body>
 <div class="dashboard-shell" id="top">
@@ -84,7 +84,7 @@
       <section class="hero-card">
         <div class="date-line">
           <span id="periodLabel">Overview</span>
-          <span class="hero-tag">Offline-ready · Optional sign-in</span>
+          <span class="hero-tag">Offline-ready · Optional Google or email sign-in</span>
         </div>
 
         <div class="hero-content">
@@ -107,7 +107,7 @@
 
         <div class="goal-row">
           <span>Storage</span>
-          <strong>Browser storage · Sign in to sync</strong>
+          <strong>Guest use · Sign in to sync</strong>
         </div>
 
         <div class="quick-actions">
@@ -131,7 +131,7 @@
         </div>
 
         <div class="mini-card" id="onboardingCard">
-          <div class="card-header"><span>Setup</span><span class="vs-usd" id="onboardProgress">0 of 5 done</span></div>
+          <div class="card-header"><span>Setup</span><span class="vs-usd" id="onboardProgress">0 of 6 done</span></div>
           <div class="progress"><div id="onboardBar" style="width:0%"></div></div>
           <ul class="checklist" id="onboardList"></ul>
           <button id="btnHideOnboard" class="btn small ghost" type="button">Hide checklist</button>
@@ -187,7 +187,7 @@
     </section>
 
     <section class="panel settings-panel" id="settingsPanel">
-      <div class="panel-head"><h2>Data &amp; settings</h2><span class="section-context">Guest data stays in this browser</span></div>
+      <div class="panel-head"><h2>Data &amp; settings</h2><span class="section-context">Guest data stays on this device</span></div>
       <div class="settings-grid">
         <div>
           <p class="muted small" id="techxAccountStatus">You are using CodeVault as a guest. Your data stays on this device.</p>
@@ -204,7 +204,7 @@
           <label class="field"><span>Lock PIN (4 digits)</span>
             <input id="setPin" type="password" inputmode="numeric" maxlength="4" placeholder="Set or change PIN" autocomplete="off"></label>
           <button id="btnRemovePin" class="btn small ghost" type="button" hidden>Remove PIN</button>
-          <p class="muted small">The PIN is stored only in this browser as a salted hash — the PIN itself is never saved or shown again. PIN lock only hides code on this device; locked snippets are not encrypted, and the lock does not sync anywhere. Signing in is optional; when you sign in, your snippets sync to your account. There is no AI in this version.</p>
+          <p class="muted small">The PIN is stored only in this browser as a salted hash — the PIN itself is never saved or shown again. PIN lock only hides code on this device; locked snippets are not encrypted, and the lock does not sync anywhere. Signing in is optional: continue with Google, use a 6-digit code sent to your email, or stay as a guest. A phone number is required for an account; guest use needs no phone number. When you sign in, your snippets sync to your account. There is no AI in this version.</p>
           <p class="muted small">Backups are password-encrypted by default. A plain (unencrypted) backup includes the full code of locked snippets in readable form, so keep plain backup files private. If you forget an encrypted backup's password, it cannot be opened or recovered.</p>
           <p class="muted small">Drop code files anywhere on this page to bulk-import them as snippets.</p>
         </div>
@@ -219,7 +219,22 @@
       </div>
     </section>
 
-    <p class="muted small app-foot">CodeVault &middot; Free, offline-ready, optional sign-in with sync across devices. <a href="https://tech-x-ventures.github.io/Tech-X-Ventures/" target="_blank" rel="noopener noreferrer">Tech-X-Ventures</a> &middot; <a href="https://github.com/Tech-X-Ventures/CodeVault" target="_blank" rel="noopener noreferrer">GitHub</a> &middot; <a href="mailto:TechXventures@outlook.com">TechXventures@outlook.com</a></p>
+
+    <section class="panel" id="faqPanel" aria-labelledby="faqTitle">
+      <div class="panel-head"><h2 id="faqTitle">Help &amp; FAQ</h2><span class="section-context">Accounts, sync and privacy</span></div>
+      <h3>Do I need an account?</h3>
+      <p class="muted small">No. CodeVault works fully as a guest, with no phone number needed, and your snippets stay on this device. Signing in is optional and only adds sync across your devices. A phone number is required for an account.</p>
+      <h3>How can I sign in?</h3>
+      <p class="muted small">Continue with Google, or enter your name, phone number and email and we will send you a 6-digit code. No password is needed either way. A phone number is required for your account, so after Google sign-in you will be asked to add one if your account does not have one saved yet. One Tech-X-Ventures account works in PrepPilot, Pocket, Family Health, CodeVault and DevDeck.</p>
+      <h3>What happens when I sign in for the first time?</h3>
+      <p class="muted small">A new account starts with its own private vault. Snippets you saved as a guest on this device move into your account, and no other user can see your snippets or data. If a different account was used on this device before, that account&rsquo;s snippets are not shown to you or added to your account.</p>
+      <h3>What syncs, and what does not?</h3>
+      <p class="muted small">Your snippets, collections and settings sync to your account so they are there when you sign in again. Your lock PIN never syncs: it only hides locked code on this device, and locked snippets are not encrypted.</p>
+      <h3>Privacy and deleting your account</h3>
+      <p class="muted small">Your name, phone number, email address and synced snippets are used only to sign you in, keep your account secure and keep your vault available to you. To delete your account and its synced data, email <a href="mailto:TechXventures@outlook.com">TechXventures@outlook.com</a> from your account email address.</p>
+    </section>
+
+    <p class="muted small app-foot">CodeVault v1.0.13 &middot; Free, offline-ready, optional Google or email sign-in with sync across devices. <a href="https://tech-x-ventures.github.io/Tech-X-Ventures/" target="_blank" rel="noopener noreferrer">Tech-X-Ventures</a> &middot; <a href="https://github.com/Tech-X-Ventures/CodeVault" target="_blank" rel="noopener noreferrer">GitHub</a> &middot; <a href="mailto:TechXventures@outlook.com">TechXventures@outlook.com</a></p>
   </main>
 </div>
 
@@ -258,7 +273,7 @@
       <label class="chk"><input type="checkbox" id="fRevision"> Mark for exam revision (reminder)</label>
       <label class="chk"><input type="checkbox" id="fLocked"> Lock with PIN (private)</label>
       <div class="row"><button type="submit" class="btn primary">Save snippet</button><button type="button" id="btnCancelEdit" class="btn ghost">Cancel</button></div>
-      <p class="muted small">Saved in this browser. Sign in to sync your snippets across devices.</p>
+      <p class="muted small">Sign in with Google or an email code to sync your snippets across devices, or keep using CodeVault as a guest.</p>
     </form>
   </div>
 </div>
@@ -311,10 +326,10 @@
 </div>
 
 <div id="toast" class="toast" hidden></div>
-<script src="script.js?v=10"></script>
-<script src="auth-v3.js"></script>
-<script src="auth-ui-v3.js"></script>
-<script src="auth-init-v3.js"></script>
+<script src="script.js?v=12"></script>
+<script src="auth-v4.js"></script>
+<script src="auth-ui-v4.js"></script>
+<script src="auth-init-v4.js"></script>
 <script src="download-latest.js" defer></script>
 </body>
 </html>
