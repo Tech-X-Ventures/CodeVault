@@ -1,12 +1,12 @@
-/* CodeVault service worker v15.
+/* CodeVault service worker v16.
    - Navigation / HTML: network-first, so updates are picked up, with the
      cached page as an offline fallback.
    - Static assets (same-origin): cache-first, refreshed from the network
      on a cache miss.
    - Cross-origin and opaque responses are never cached, and activation
      only deletes old codevault-* caches, never other apps' caches. */
-const CACHE='codevault-v15';
-const FILES=['./','./index.html','./styles.css?v=10','./script.js?v=12','./auth-v4.css?v=14','./auth-v4.js?v=14','./auth-ui-v4.js?v=14','./auth-init-v4.js?v=14','./download-latest.js','./manifest.json','./og.png'];
+const CACHE='codevault-v16';
+const FILES=['./','./index.html','./styles.css?v=10','./script.js?v=12','./auth-v4.css?v=14','./auth-v4.js?v=14','./auth-ui-v4.js?v=14','./auth-init-v4.js?v=14','./download-latest.js?v=3','./manifest.json','./og.png'];
 self.addEventListener('install',e=>{
  e.waitUntil(caches.open(CACHE).then(c=>Promise.all(FILES.map(u=>fetch(u,{cache:'reload'}).then(res=>{if(cacheable(res))return c.put(u,res);}).catch(()=>{})))));
  self.skipWaiting();
