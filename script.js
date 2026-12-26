@@ -122,7 +122,6 @@ async function migrateLegacyPin(){
  try{await setPin(pin);applySettings();toast('Your saved PIN was upgraded to a salted hash.');}
  catch(e){toast('Could not upgrade the saved PIN in this browser. Please set a new PIN in Data & settings.');}
 }
-function seed(){state.snippets=STARTERS.map(s=>({id:uid(),title:s.title,language:s.language,collection:s.collection,tags:s.tags.slice(),description:s.description,notes:s.notes,code:s.code,files:[{name:'main',code:s.code}],comments:[],favourite:false,pinned:false,locked:false,revision:false,createdAt:Date.now(),updatedAt:Date.now(),isStarter:true}));save();}
 function markOnboard(id){if(!state.onboard[id]){state.onboard[id]=true;save();renderOnboard();}}
 function recordSaveStreak(){const t=todayStr(),st=state.streak;if(st.lastDate===t)return;const y=new Date(Date.now()-86400000).toISOString().slice(0,10);st.count=(st.lastDate===y)?(st.count||0)+1:1;st.lastDate=t;checkBadges();}
 function checkBadges(){BADGES.forEach(b=>{if(b.test(state)&&state.badges.indexOf(b.id)<0){state.badges.push(b.id);toast('Badge earned: '+b.label);}});}
@@ -645,7 +644,11 @@ function initShellUI(){
  items.forEach(a=>a.addEventListener('click',()=>{items.forEach(x=>x.classList.remove('active'));a.classList.add('active');}));
 }
 function init(){
- const had=load();if(!had||!state.snippets.length){if(!had)seed();}
+ const had=load();
+// New users start completely empty — no starter snippets are seeded.
+// Untouched built-in starters from older versions are removed; anything
+// the user edited (updatedAt changed) or added themselves is kept.
+if(had&&state.snippets.length&&state.snippets.every(x=>x.isStarter&&x.createdAt===x.updatedAt)){state.snippets=[];save();}
  applySettings();renderAll();initShellUI();migrateLegacyPin();
  $('btnNew').onclick=()=>openEditor(null);
  $('btnTheme').onclick=()=>{state.settings.theme=state.settings.theme==='light'?'dark':'light';save();applySettings();};

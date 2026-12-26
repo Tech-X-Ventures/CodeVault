@@ -9,8 +9,9 @@
    Google or GitHub sign-in when the account has none saved yet. */
 (function () {
   "use strict";
-  // .v2: old guest choice reset once, so sign-in shows first after this update; a new guest choice is respected.
-  var GUEST_KEY = "techx.guest.codevault.v2";
+  // Session-only guest: sign-in shows first on every fresh open; guest choice lasts only this session.
+  var GUEST_KEY = "techx.guest.codevault.session";
+  try { localStorage.removeItem("techx.guest.codevault.v2"); localStorage.removeItem("techx.guest.codevault"); } catch (e) {}
   var CODEVAULT_URL = "https://tech-x-ventures.github.io/CodeVault/";
   var auth = TechXAuth.create({
     projectUrl: "https://bsszivjcccknkutkeoau.supabase.co",
@@ -93,7 +94,7 @@
     enteredFor = null;
     auth.signOut().then(function () {
       // Sign-in page shows again after sign out.
-      try { localStorage.removeItem(GUEST_KEY); } catch (e) {}
+      try { sessionStorage.removeItem(GUEST_KEY); } catch (e) {}
       render(null);
       login.open(); // sign-in page shows again after sign out
     });
@@ -118,7 +119,7 @@
       if (phoneGatePendingFor === user.id) phoneGatePendingFor = null;
       if (!hasPhone) { signOutToGuest(); return; }
       enteredFor = user.id;
-      try { localStorage.removeItem(GUEST_KEY); } catch (e) {}
+      try { sessionStorage.removeItem(GUEST_KEY); } catch (e) {}
       startAccountSync(session);
     });
   }
@@ -147,7 +148,7 @@
       enterWorkspace(session);
     },
     onGuest: function () {
-      try { localStorage.setItem(GUEST_KEY, "1"); } catch (e) {}
+      try { sessionStorage.setItem(GUEST_KEY, "1"); } catch (e) {}
       render(null);
     }
   });
@@ -177,7 +178,7 @@
     var stored = null;
     try { stored = auth.getSession(); } catch (e) {}
     var guest = false;
-    try { guest = !!localStorage.getItem(GUEST_KEY); } catch (e) {}
+    try { guest = !!sessionStorage.getItem(GUEST_KEY); } catch (e) {}
     render(stored);
     if (!stored && !guest) login.open();
     auth.getValidSession().then(function (session) {
