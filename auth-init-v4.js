@@ -1,11 +1,12 @@
 /* Tech-X-Ventures account sign-in for CodeVault.
    One account works in PrepPilot, Pocket, Family Health, CodeVault
-   and DevDeck. Sign in with Google or with a 6-digit code sent to
-   your email. Signing in is optional: guest mode keeps every
-   feature and all existing data on this device exactly as before,
-   and needs no phone number. An account does: a phone number is
-   required, checked before an email code is sent and collected
-   after Google sign-in when the account has none saved yet. */
+   and DevDeck. Sign in with Google, with GitHub (login only; no
+   repository access), or with a 6-digit code sent to your email.
+   Signing in is optional: guest mode keeps every feature and all
+   existing data on this device exactly as before, and needs no
+   phone number. An account does: a phone number is required,
+   checked before an email code is sent and collected after
+   Google or GitHub sign-in when the account has none saved yet. */
 (function () {
   "use strict";
   var GUEST_KEY = "techx.guest.codevault";
@@ -23,9 +24,11 @@
     currentSession = session || null;
     var user = (currentSession && currentSession.user) || {};
     var email = user.email || null;
+    // Name alone still identifies the account if a provider
+    // returns no email address.
     var label = user.name && email
       ? user.name + " (" + email + ")"
-      : email;
+      : user.name || email;
     if (statusEl) {
       statusEl.textContent = statusEl.getAttribute("data-account-short")
         ? (label || "Guest")
@@ -34,7 +37,7 @@
         : "You are using CodeVault as a guest. Your data stays on this device.";
     }
     if (buttonEl) {
-      buttonEl.textContent = email ? "Sign out" : "Sign in";
+      buttonEl.textContent = user.id ? "Sign out" : "Sign in";
       buttonEl.title = label
         ? "Signed in as " + label
         : "Sign in with your Tech-X-Ventures account";
@@ -43,7 +46,7 @@
 
   // Remember whose profile details are saved on this device, so a
   // different account signing in later never inherits or uploads
-  // the previous account's name or phone. A Google profile name
+  // the previous account's name or phone. A Google/GitHub profile name
   // replaces the saved name; a phone saved for someone else is
   // dropped rather than carried into the new account.
   function rememberProfile(session) {
@@ -76,7 +79,7 @@
 
   // Phone gate: a signed-in account enters the workspace and starts
   // syncing only once a valid phone number is saved for it. After
-  // Google sign-in (or a returning session from before the number
+  // Google/GitHub sign-in (or a returning session from before the number
   // was required) with no number saved, the phone step blocks the
   // app until the number is saved; signing out returns to guest
   // mode, which needs no phone number. An account that already has
@@ -131,6 +134,11 @@
       auth.signInWithGoogle(CODEVAULT_URL);
       return true;
     },
+    onGitHub: function () {
+      if (!auth.signInWithGitHub) return false;
+      auth.signInWithGitHub(CODEVAULT_URL);
+      return true;
+    },
     onSuccess: function (session) {
       // The email form already required and saved the phone number;
       // enterWorkspace still checks before syncing.
@@ -175,7 +183,7 @@
     });
   }
 
-  // Returning from Google sign-in: consume the session from the URL
+  // Returning from Google or GitHub sign-in: consume the session from the URL
   // hash before deciding whether to show the login screen, so the
   // login screen never flashes over a completed sign-in. A new
   // account starts fresh: startDataSync's isolation guard clears a
@@ -205,14 +213,18 @@
         return;
       }
       render(null);
+      var provider = result && result.intent === "github-login"
+        ? "GitHub" : result && result.intent === "google-login"
+        ? "Google" : "Sign-in";
       login.open(
-        "Google sign-in did not complete. Please try again, " +
+        provider + (provider === "Sign-in" ? " did" : " sign-in did") +
+        " not complete. Please try again, " +
         "or sign in with the 6-digit code we email you.");
     }, function () {
       stripOAuthHash();
       render(null);
       login.open(
-        "Google sign-in did not complete. Please try again, " +
+        "Sign-in did not complete. Please try again, " +
         "or sign in with the 6-digit code we email you.");
     });
   } else {

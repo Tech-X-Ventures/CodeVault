@@ -1,5 +1,5 @@
 /*
- * Tech-X-Ventures shared login UI (email code + Google).
+ * Tech-X-Ventures shared login UI (email code + Google + GitHub).
  * Reel-pattern state machine, recreated in each app's own branding:
  *   welcome -> sending -> check your email (6 boxes, resend countdown)
  *   -> checking (boxes morph into a rotating petal ring)
@@ -18,13 +18,14 @@
  *     tagline: "Your AI Study Copilot",
  *     allowGuest: true,
  *     onGoogle: function () {},     // optional: shows Continue with Google
+ *     onGitHub: function () {},     // optional: shows Continue with GitHub
  *     onSuccess: function (session) {},
  *     onGuest: function () {}
  *   });
  *   login.open();
  *
  * A phone number is required for every account. The email form
- * validates it before any code is sent, and after Google sign-in
+ * validates it before any code is sent, and after Google/GitHub sign-in
  * login.openPhoneGate({ onSubmit, onComplete, onSignOut }) collects
  * it when the account has none saved yet. Guest use needs no phone.
  */
@@ -46,6 +47,21 @@
   var GOOGLE_SVG =
     '<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="currentColor" d="' +
     'M43.611 20.083H42V20H24v8h11.303c-1.649 4.657-6.08 8-11.303 8-6.627 0-12-5.373-12-12s5.373-12 12-12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.046 6.053 29.268 4 24 4 12.955 4 4 12.955 4 24s8.955 20 20 20 20-8.955 20-20c0-1.341-.138-2.65-.389-3.917z' +
+    '"/></svg>';
+
+  // Monochrome GitHub mark: currentColor only, so the button
+  // blends with each app's own palette (CodeVault stays black
+  // and white). Login only; no repository access is requested.
+  var GITHUB_SVG =
+    '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="' +
+    'M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 ' +
+    '0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7' +
+    'c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998' +
+    '.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22' +
+    '-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405' +
+    ' 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22' +
+    ' 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286' +
+    ' 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12' +
     '"/></svg>';
 
   var SEAL_SVG =
@@ -112,6 +128,12 @@
     var allowGuest = config.allowGuest !== false;
     var onGoogle = typeof config.onGoogle === "function"
       ? config.onGoogle : null;
+    var onGitHub = typeof config.onGitHub === "function"
+      ? config.onGitHub : null;
+    var socialText = onGoogle && onGitHub
+      ? " Or continue with Google or GitHub."
+      : onGoogle ? " Or continue with Google."
+      : onGitHub ? " Or continue with GitHub." : "";
     var onSuccess = config.onSuccess || function () {};
     var onGuest = config.onGuest || function () {};
     var reducedMotion = typeof global.matchMedia === "function" &&
@@ -166,7 +188,7 @@
               (tagline ? escapeHtml(tagline) + "<br>" : "") +
               'Sign in with your Tech-X-Ventures account. ' +
               'We will email you a 6-digit code &mdash; no password needed.' +
-              (onGoogle ? ' Or continue with Google.' : '') +
+              socialText +
               ' A phone number is required for your account.</p>' +
             '<form class="txa-email-form" novalidate>' +
               '<div class="txa-field">' +
@@ -190,10 +212,16 @@
               '<button type="submit" class="txa-btn txa-continue">Continue</button>' +
               '<p class="txa-form-error" role="alert"></p>' +
             '</form>' +
-            (onGoogle
+            ((onGoogle || onGitHub)
               ? '<div class="txa-divider" aria-hidden="true"><span>or</span></div>' +
-                '<button type="button" class="txa-google-btn">' + GOOGLE_SVG +
-                '<span>Continue with Google</span></button>'
+                (onGoogle
+                  ? '<button type="button" class="txa-google-btn">' + GOOGLE_SVG +
+                    '<span>Continue with Google</span></button>'
+                  : "") +
+                (onGitHub
+                  ? '<button type="button" class="txa-github-btn">' + GITHUB_SVG +
+                    '<span>Continue with GitHub</span></button>'
+                  : "")
               : "") +
             (allowGuest
               ? '<button type="button" class="txa-link-btn txa-guest">Continue as guest</button>'
@@ -201,7 +229,7 @@
             '<p class="txa-account-note">One Tech-X-Ventures account works in ' +
             'PrepPilot, Pocket, Family Health, CodeVault and DevDeck.</p>' +
           '</section>' +
-          // Phone view: shown after Google sign-in when the account
+          // Phone view: shown after Google/GitHub sign-in when the account
           // has no phone number saved yet. It blocks the workspace
           // until a valid number is saved; signing out is the only
           // way past it without one.
@@ -260,6 +288,7 @@
     var phoneSignOutBtn = root.querySelector(".txa-phone-signout");
     var guestBtn = root.querySelector(".txa-guest");
     var googleBtn = root.querySelector(".txa-google-btn");
+    var githubBtn = root.querySelector(".txa-github-btn");
     var backBtn = root.querySelector(".txa-back");
     var envelope = root.querySelector(".txa-envelope");
     var seal = root.querySelector(".txa-seal");
@@ -322,6 +351,16 @@
       root.setAttribute("data-state", next);
     }
 
+    function resetProviderButtons() {
+      [[googleBtn, "Continue with Google"],
+       [githubBtn, "Continue with GitHub"]].forEach(function (pair) {
+        if (!pair[0]) return;
+        pair[0].disabled = false;
+        var label = pair[0].querySelector("span");
+        if (label) label.textContent = pair[1];
+      });
+    }
+
     function showWelcome() {
       stopResend();
       clearCode();
@@ -331,11 +370,7 @@
       welcomeView.hidden = false;
       continueBtn.disabled = false;
       continueBtn.textContent = "Continue";
-      if (googleBtn) {
-        googleBtn.disabled = false;
-        var label = googleBtn.querySelector("span");
-        if (label) label.textContent = "Continue with Google";
-      }
+      resetProviderButtons();
     }
 
     function showPhone() {
@@ -571,25 +606,29 @@
       });
     });
 
-    if (googleBtn) {
-      googleBtn.addEventListener("click", function () {
-        if (googleBtn.disabled) return;
-        googleBtn.disabled = true;
-        var label = googleBtn.querySelector("span");
-        if (label) label.textContent = "Opening Google...";
-        announce("Opening Google sign-in.");
+    function bindProviderButton(btn, handler, providerName) {
+      if (!btn || !handler) return;
+      btn.addEventListener("click", function () {
+        if (btn.disabled) return;
+        // Block both providers while one redirect is starting.
+        if (googleBtn) googleBtn.disabled = true;
+        if (githubBtn) githubBtn.disabled = true;
+        var label = btn.querySelector("span");
+        if (label) label.textContent = "Opening " + providerName + "...";
+        announce("Opening " + providerName + " sign-in.");
         try {
-          if (onGoogle() === false) throw new Error("unavailable");
+          if (handler() === false) throw new Error("unavailable");
         } catch (e) {
-          googleBtn.disabled = false;
-          if (label) label.textContent = "Continue with Google";
+          resetProviderButtons();
           formError.textContent =
-            "Google sign-in is not available right now. " +
+            providerName + " sign-in is not available right now. " +
             "Sign in with the 6-digit code we email you.";
           announce(formError.textContent);
         }
       });
     }
+    bindProviderButton(googleBtn, onGoogle, "Google");
+    bindProviderButton(githubBtn, onGitHub, "GitHub");
 
     if (guestBtn) {
       guestBtn.addEventListener("click", function () {
@@ -711,7 +750,7 @@
       applyMode();
     }
 
-    // Collect the required phone number after Google sign-in.
+    // Collect the required phone number after Google/GitHub sign-in.
     // onSubmit(normalisedPhone) must resolve true only once the
     // number is saved to the account; onComplete runs after that,
     // onSignOut if the user leaves instead of adding a number.

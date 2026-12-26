@@ -1,12 +1,12 @@
 # CodeVault
 **Live link** - https://tech-x-ventures.github.io/CodeVault/
 
-A responsive, browser-based developer snippet vault built with plain HTML, CSS, and JavaScript. It has no build step and no package dependencies. Current version: v1.0.13.
+A responsive, browser-based developer snippet vault built with plain HTML, CSS, and JavaScript. It has no build step and no package dependencies. Current version: v1.0.14.
 
 ## New here? Start here
 
 
-New to CodeVault? Work through the onboarding checklist in the app: optionally sign in with Google or an email code (a phone number is required for an account; guest use needs none), save your first snippet, search it, favourite one, run a JavaScript snippet, and export your data as JSON. Guest use needs no account and keeps every feature.
+New to CodeVault? Work through the onboarding checklist in the app: optionally sign in with Google, GitHub or an email code (a phone number is required for an account; guest use needs none), save your first snippet, search it, favourite one, run a JavaScript snippet, and export your data as JSON. Guest use needs no account and keeps every feature.
 
 
 ## Features
@@ -27,7 +27,7 @@ New to CodeVault? Work through the onboarding checklist in the app: optionally s
 - Local PIN lock for private snippets. The PIN is stored only as a salted SHA-256 hash (local only, not encryption — locked code itself is not encrypted).
 - Snippet-to-image export and print / PDF export.
 - Install as an app — manifest + service worker, so it works offline.
-- Optional sign-in with Google or a 6-digit email code, so snippets sync to your account across devices. A phone number is required for an account; guest use needs no phone number. One Tech-X-Ventures account works in PrepPilot, Pocket, Family Health, CodeVault and DevDeck.
+- Optional sign-in with Google, GitHub or a 6-digit email code, so snippets sync to your account across devices. GitHub sign-in is login only: it confirms who you are, never asks for access to your repositories, and CodeVault never sees your GitHub password. You can revoke GitHub sign-in access at any time in your GitHub account settings. A phone number is required for an account; guest use needs no phone number. One Tech-X-Ventures account works in PrepPilot, Pocket, Family Health, CodeVault and DevDeck.
 
 
 ## Run locally
@@ -49,7 +49,8 @@ Then open `http://127.0.0.1:8321/` in your browser.
 ## Accounts, data and limitations
 
 
-- Signing in is optional. As a guest, your snippets, collections and settings stay on this device and no phone number is needed. A phone number is required for an account: it is checked before an email code is sent, and after Google sign-in you add one if your account does not have one saved yet. When you sign in, your snippets sync to your account and are restored when you sign in again.
+- Signing in is optional. As a guest, your snippets, collections and settings stay on this device and no phone number is needed. A phone number is required for an account: it is checked before an email code is sent, and after Google or GitHub sign-in you add one if your account does not have one saved yet. When you sign in, your snippets sync to your account and are restored when you sign in again.
+- GitHub sign-in is login only. CodeVault never sees your GitHub password, does not ask for access to your repositories, and you can revoke that sign-in access at any time in your GitHub account settings.
 - A new account starts with its own private vault: snippets saved as a guest on this device move into your account on first sign-in, and a previous account's snippets on a shared device are never shown to, or added to, a different account.
 - The PIN itself is never stored — only a salted SHA-256 hash of it. The PIN lock only hides code on this device, never syncs, and locked snippets are **not encrypted**. There is no PIN recovery.
 - Backups are password-encrypted by default. A plain (unencrypted) backup includes the full code of locked snippets in readable form, so keep plain backup files private. If you forget an encrypted backup's password, it cannot be opened or recovered.
@@ -61,7 +62,7 @@ Then open `http://127.0.0.1:8321/` in your browser.
 ## Manual smoke test
 
 
-Automated tests cover the compiler, the runner sandbox and Google sign-in (`node --test tests/`). Before merging a change, also run through this list:
+Automated tests cover Google, GitHub and required-phone sign-in (`node --test tests/*.test.mjs`). Before merging a change, also run through this list:
 
 | Run | Expect | Check |
 | --- | --- | --- |
@@ -72,6 +73,7 @@ Automated tests cover the compiler, the runner sandbox and Google sign-in (`node
 | Set a PIN in **Data & settings**, lock a snippet, reload | PIN field is empty (never prefilled); locked code stays hidden until the correct PIN is entered | Wrong PIN shows an error |
 | DevTools → Network → Offline, then reload | Page still renders with your snippets | No uncaught errors |
 | Sign in, choose **Continue with Google**, complete Google sign-in | You return to CodeVault signed in with your Google name and email; if your account has no phone number saved, you add one before entering, then your snippets sync to your account | No red errors in the Console |
+| Sign in, choose **Continue with GitHub**, complete GitHub sign-in | You return to CodeVault signed in with your GitHub profile name and email; GitHub asks only to confirm who you are (no repository access); if your account has no phone number saved, you add one before entering, then your snippets sync to your account | No red errors in the Console |
 | Sign out, then sign in with a different account | The new account starts with its own vault; the previous account's snippets are not shown | No red errors in the Console |
 
 
@@ -81,7 +83,7 @@ Automated tests cover the compiler, the runner sandbox and Google sign-in (`node
 - `index.html`: app structure, including the Help & FAQ section.
 - `styles.css`: layout and styling.
 - `script.js`: interactions and saved data.
-- `auth-v4.js`, `auth-ui-v4.js`, `auth-init-v4.js`, `auth-v4.css`: Google and email-code sign-in (a phone number is required for an account), account sync and the login screen.
+- `auth-v4.js`, `auth-ui-v4.js`, `auth-init-v4.js`, `auth-v4.css`: Google, GitHub (login only) and email-code sign-in (a phone number is required for an account), account sync and the login screen.
 - `manifest.json`: PWA manifest.
 - `sw.js`: offline service worker.
 - `og.png`: link preview image.

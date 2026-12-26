@@ -1,5 +1,6 @@
 /*
- * Tech-X-Ventures shared auth client (email code + Google sign-in).
+ * Tech-X-Ventures shared auth client (email code + Google and
+ * GitHub sign-in). GitHub is login only: no repository access.
  * Vanilla JS, no dependencies, no build step. Plain <script> tag;
  * works on github.io and from file:// inside the Android WebView wrapper.
  *
@@ -243,27 +244,45 @@
       });
     }
 
-    /* ---- Google sign-in ----
-       Redirect flow: signInWithGoogle sends the browser to the
-       account service, which returns to redirectTo with the session
-       in the URL hash; consumeOAuthReturn picks it up on load. The
-       intent marker lives under a techx.auth.* key so it is never
-       part of any app data snapshot. */
+    /* ---- Google and GitHub sign-in ----
+       Redirect flow: signInWithGoogle / signInWithGitHub send the
+       browser to the account service, which returns to redirectTo
+       with the session in the URL hash; consumeOAuthReturn picks
+       it up on load. The intent marker lives under a techx.auth.*
+       key so it is never part of any app data snapshot.
+       GitHub is login only: the scopes below ask only who the user
+       is and for their email address. No repository access is
+       requested, and any provider token in the return hash is
+       deliberately never stored or used. */
     var OAUTH_INTENT_KEY = "techx.auth.oauthIntent.v1";
+    var GITHUB_LOGIN_SCOPES = "read:user user:email";
 
     function googleOAuthUrl(redirectTo) {
       return baseUrl + "/auth/v1/authorize?provider=google" +
         "&redirect_to=" + encodeURIComponent(redirectTo);
     }
 
-    function signInWithGoogle(redirectTo, navigate) {
+    function githubOAuthUrl(redirectTo) {
+      return baseUrl + "/auth/v1/authorize?provider=github" +
+        "&scopes=" + encodeURIComponent(GITHUB_LOGIN_SCOPES) +
+        "&redirect_to=" + encodeURIComponent(redirectTo);
+    }
+
+    function startOAuth(intent, url, navigate) {
       try {
-        if (storage) storage.setItem(OAUTH_INTENT_KEY, "google-login");
+        if (storage) storage.setItem(OAUTH_INTENT_KEY, intent);
       } catch (e) {}
-      var url = googleOAuthUrl(redirectTo);
       if (navigate) { navigate(url); return url; }
       if (typeof global.location !== "undefined") global.location.href = url;
       return url;
+    }
+
+    function signInWithGoogle(redirectTo, navigate) {
+      return startOAuth("google-login", googleOAuthUrl(redirectTo), navigate);
+    }
+
+    function signInWithGitHub(redirectTo, navigate) {
+      return startOAuth("github-login", githubOAuthUrl(redirectTo), navigate);
     }
 
     function parseHashParams(hash) {
@@ -278,10 +297,11 @@
     }
 
     // Resolves null when the hash carries no OAuth result (normal
-    // page load, in-page anchor), { error, intent } when Google
-    // sign-in did not complete, and { session, intent } on success.
-    // The Google profile name is filled in from the account service
-    // so the app can greet and save the user by that name.
+    // page load, in-page anchor), { error, intent } when sign-in
+    // did not complete, and { session, intent } on success. The
+    // profile name is filled in from the account service (Google
+    // full name, or GitHub profile name with the GitHub username
+    // as fallback) so the app can greet and save the user by it.
     function consumeOAuthReturn(hash) {
       var params = parseHashParams(
         hash !== undefined ? hash :
@@ -437,7 +457,7 @@
       var ownProfile = !profileOwner || profileOwner === session.user.id ||
         (!!phoneEmail && phoneEmail === email.toLowerCase());
       var storedName = ownProfile ? storedProfile("techx.profile.name") : "";
-      // Google sign-in carries the profile name on the session.
+      // Google/GitHub sign-in carries the profile name on the session.
       var sessionName = session.user.name ?
         String(session.user.name).trim() : "";
       if (storedName || sessionName) body.name = storedName || sessionName;
@@ -994,6 +1014,8 @@
       verifyOtp: verifyOtp,
       signInWithGoogle: signInWithGoogle,
       googleOAuthUrl: googleOAuthUrl,
+      signInWithGitHub: signInWithGitHub,
+      githubOAuthUrl: githubOAuthUrl,
       consumeOAuthReturn: consumeOAuthReturn,
       getSession: getSession,
       getValidSession: getValidSession,
