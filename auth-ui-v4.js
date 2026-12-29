@@ -182,7 +182,7 @@
         '<div class="txa-card">' +
           // Welcome view
           '<section class="txa-view txa-view-welcome">' +
-            '<div class="txa-logo" aria-hidden="true">' + escapeHtml(logoText) + '</div>' +
+            '<div class="txa-logo" aria-hidden="true"><img src="icon-192.png?v=logo1" alt=""></div>' +
             '<h1 class="txa-title">Welcome to ' + escapeHtml(appName) + '</h1>' +
             '<p class="txa-subtitle">' +
               (tagline ? escapeHtml(tagline) + "<br>" : "") +
@@ -234,7 +234,7 @@
           // until a valid number is saved; signing out is the only
           // way past it without one.
           '<section class="txa-view txa-view-phone" hidden>' +
-            '<div class="txa-logo" aria-hidden="true">' + escapeHtml(logoText) + '</div>' +
+            '<div class="txa-logo" aria-hidden="true"><img src="icon-192.png?v=logo1" alt=""></div>' +
             '<h1 class="txa-title">Add your phone number</h1>' +
             '<p class="txa-subtitle">A phone number is required for your ' +
               'Tech-X-Ventures account. Enter your 10-digit mobile number ' +
