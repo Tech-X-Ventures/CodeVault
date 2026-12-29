@@ -227,8 +227,6 @@
             (allowGuest
               ? '<button type="button" class="txa-link-btn txa-guest">Continue as guest</button>'
               : "") +
-            '<p class="txa-account-note">One Tech-X-Ventures account works in ' +
-            'PrepPilot, Pocket, Family Health, CodeVault and DevDeck.</p>' +
           '</section>' +
           // Phone view: shown after Google/GitHub sign-in when the account
           // has no phone number saved yet. It blocks the workspace
@@ -252,8 +250,6 @@
               '<p class="txa-form-error txa-phone-error" role="alert"></p>' +
             '</form>' +
             '<button type="button" class="txa-link-btn txa-phone-signout">Sign out</button>' +
-            '<p class="txa-account-note">One Tech-X-Ventures account works in ' +
-            'PrepPilot, Pocket, Family Health, CodeVault and DevDeck.</p>' +
           '</section>' +
           // Code view (code / checking / error / success share the stage)
           '<section class="txa-view txa-view-code" hidden>' +
