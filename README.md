@@ -1,7 +1,7 @@
 # CodeVault
 **Live link** - https://tech-x-ventures.github.io/CodeVault/
 
-A responsive, browser-based developer snippet vault built with plain HTML, CSS, and JavaScript. It has no build step and no package dependencies. Current version: v1.0.14.
+A responsive, browser-based developer snippet vault built with plain HTML, CSS, and JavaScript. It has no build step and no package dependencies. Current version: v1.0.15.
 
 ## New here? Start here
 
