@@ -33,10 +33,10 @@
       : user.name || email;
     if (statusEl) {
       statusEl.textContent = statusEl.getAttribute("data-account-short")
-        ? (label || "Guest")
+        ? (label || "Not signed in")
         : label
         ? "Signed in as " + label
-        : "You are using CodeVault as a guest. Your data stays on this device.";
+        : "Sign in to continue. Your data stays private to your account.";
     }
     if (buttonEl) {
       buttonEl.textContent = user.id ? "Sign out" : "Sign in";
@@ -131,7 +131,7 @@
     appName: "CodeVault",
     logoText: "</>",
     tagline: "Developer Snippet Vault",
-    allowGuest: true,
+    allowGuest: false,
     onGoogle: function () {
       if (!auth.signInWithGoogle) return false;
       auth.signInWithGoogle(CODEVAULT_URL);
@@ -177,10 +177,9 @@
   function normalStart() {
     var stored = null;
     try { stored = auth.getSession(); } catch (e) {}
-    var guest = false;
-    try { guest = !!sessionStorage.getItem(GUEST_KEY); } catch (e) {}
+    try { sessionStorage.removeItem(GUEST_KEY); } catch (e) {}
     render(stored);
-    if (!stored && !guest) login.open();
+    if (!stored) login.open();
     document.body.classList.remove('techx-booting'); var _b=document.getElementById('techx-boot'); if(_b)_b.remove(); // techxBootDone: reveal only after auth decision
     auth.getValidSession().then(function (session) {
       if (session) enterWorkspace(session);
