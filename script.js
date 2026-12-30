@@ -66,7 +66,7 @@ const ONBOARD=[
  {id:'run',label:'Run a JavaScript snippet'},
  {id:'flash',label:'Open Flashcards once'}
 ];
-let state={snippets:[],collections:['Python','Web Dev','Exam Codes','Projects'],settings:{theme:'light',fontSize:14,tabSize:4,pinHash:'',pinSalt:''},streak:{lastDate:'',count:0},badges:[],onboard:{},unlocked:{}};
+let state={snippets:[],collections:['Python','Web Dev','Exam Codes','Projects'],settings:{theme:'light',fontSize:14,tabSize:4,pinHash:'',pinSalt:'',pinKdf:0},streak:{lastDate:'',count:0},badges:[],onboard:{},unlocked:{}};
 let activeCollection='',currentFiles=[{name:'main',code:''}],currentFileIdx=0,currentComments=[],studyIndex=0,studyMode='flash',studyItems=[],pinTarget=null,pinAction=null;
 function save(){try{localStorage.setItem(KEY,JSON.stringify(Object.assign({},state,{unlocked:{}})));}catch(e){toast('Could not save - browser storage is full or blocked.');}}
 let legacyPin='';
@@ -82,7 +82,8 @@ function load(){
   const ds=(d.settings&&typeof d.settings==='object')?d.settings:{};
   const pinHash=(typeof ds.pinHash==='string'&&/^[0-9a-f]{64}$/.test(ds.pinHash))?ds.pinHash:'';
   const pinSalt=(typeof ds.pinSalt==='string'&&/^[0-9a-f]{16,64}$/.test(ds.pinSalt)&&pinHash)?ds.pinSalt:'';
-  state.settings={theme:ds.theme==='dark'?'dark':'light',fontSize:[13,14,16,18].indexOf(ds.fontSize)>=0?ds.fontSize:14,tabSize:[2,4,8].indexOf(ds.tabSize)>=0?ds.tabSize:4,pinHash:pinSalt?pinHash:'',pinSalt:pinSalt};
+  const pinKdf=(Number.isInteger(ds.pinKdf)&&ds.pinKdf>=100000&&ds.pinKdf<=2000000)?ds.pinKdf:0;
+  state.settings={theme:ds.theme==='dark'?'dark':'light',fontSize:[13,14,16,18].indexOf(ds.fontSize)>=0?ds.fontSize:14,tabSize:[2,4,8].indexOf(ds.tabSize)>=0?ds.tabSize:4,pinHash:pinSalt?pinHash:'',pinSalt:pinSalt,pinKdf:pinSalt?pinKdf:0};
   if(!state.settings.pinHash&&typeof ds.pin==='string'&&/^\d{4}$/.test(ds.pin))legacyPin=ds.pin;
   const st=(d.streak&&typeof d.streak==='object')?d.streak:{};
   state.streak={lastDate:cleanDate(st.lastDate)||'',count:Number.isFinite(st.count)?Math.max(0,Math.floor(st.count)):0};
@@ -96,25 +97,37 @@ function load(){
 const hasPin=()=>!!(state.settings.pinHash&&state.settings.pinSalt);
 function bytesToHex(b){return Array.from(b,x=>x.toString(16).padStart(2,'0')).join('');}
 function hexToBytes(h){const b=new Uint8Array(h.length/2);for(let i=0;i<b.length;i++)b[i]=parseInt(h.substr(i*2,2),16);return b;}
-async function hashPin(pin,saltHex){
+const PIN_KDF_ITERATIONS=600000;
+async function hashPin(pin,saltHex,iterations){
  const subtle=globalThis.crypto&&globalThis.crypto.subtle;
  if(!subtle)throw new Error('WebCrypto is not available in this browser context.');
  const salt=hexToBytes(saltHex),pinBytes=new TextEncoder().encode(String(pin));
+ if(iterations){
+  /* Slow salted hash (PBKDF2-HMAC-SHA256): even if the synced data
+     leaks, a 4-digit PIN cannot be brute-forced quickly. */
+  const material=await subtle.importKey('raw',pinBytes,'PBKDF2',false,['deriveBits']);
+  const bits=await subtle.deriveBits({name:'PBKDF2',salt:salt,iterations:iterations,hash:'SHA-256'},material,256);
+  return bytesToHex(new Uint8Array(bits));
+ }
+ /* Legacy fast hash, only to verify PINs saved by older versions.
+    A successful verify rehashes with PBKDF2 (see verifyPin). */
  const data=new Uint8Array(salt.length+pinBytes.length);
  data.set(salt);data.set(pinBytes,salt.length);
  return bytesToHex(new Uint8Array(await subtle.digest('SHA-256',data)));
 }
 async function setPin(pin){
  const salt=bytesToHex(globalThis.crypto.getRandomValues(new Uint8Array(16)));
- const hash=await hashPin(pin,salt);
- state.settings.pinSalt=salt;state.settings.pinHash=hash;delete state.settings.pin;save();
+ const hash=await hashPin(pin,salt,PIN_KDF_ITERATIONS);
+ state.settings.pinSalt=salt;state.settings.pinHash=hash;state.settings.pinKdf=PIN_KDF_ITERATIONS;delete state.settings.pin;save();
 }
 async function verifyPin(pin){
  if(!hasPin())return false;
- const h=await hashPin(pin,state.settings.pinSalt),stored=state.settings.pinHash;
+ const h=await hashPin(pin,state.settings.pinSalt,state.settings.pinKdf||0),stored=state.settings.pinHash;
  let diff=h.length^stored.length;
  for(let i=0;i<Math.min(h.length,stored.length);i++)diff|=h.charCodeAt(i)^stored.charCodeAt(i);
- return diff===0;
+ if(diff!==0)return false;
+ if(!state.settings.pinKdf){try{await setPin(pin);}catch(e){}}
+ return true;
 }
 async function migrateLegacyPin(){
  if(!legacyPin)return;
@@ -702,7 +715,7 @@ if(had&&state.snippets.length&&state.snippets.every(x=>x.isStarter&&x.createdAt=
   try{await setPin(v);applySettings();toast('PIN set. It is stored only as a salted hash in this browser.');}
   catch(err){toast('Could not set the PIN in this browser. Open CodeVault over HTTPS or localhost and try again.');}
  };
- $('btnRemovePin').onclick=()=>{state.settings.pinHash='';state.settings.pinSalt='';delete state.settings.pin;save();applySettings();toast('PIN removed. Locked snippets can no longer be unlocked until you set a new PIN.');};
+ $('btnRemovePin').onclick=()=>{state.settings.pinHash='';state.settings.pinSalt='';state.settings.pinKdf=0;delete state.settings.pin;save();applySettings();toast('PIN removed. Locked snippets can no longer be unlocked until you set a new PIN.');};
  $('btnPalette').onclick=openPalette;
  $('paletteInput').addEventListener('input',e=>renderPalette(e.target.value));
  $('btnFlashcards').onclick=()=>openStudy('flash');
