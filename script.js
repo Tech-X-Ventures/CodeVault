@@ -167,7 +167,7 @@ function getFiltered(){
   if(coll&&s.collection!==coll)return false;
   if(activeCollection&&s.collection!==activeCollection)return false;
   if(!q)return true;
-  const hay=s.title+' '+s.description+' '+(s.tags||[]).join(' ')+' '+mainCode(s)+' '+(s.notes||'');
+  const hay=s.title+' '+s.description+' '+(s.tags||[]).join(' ')+((s.locked&&!state.unlocked[s.id])?'':' '+mainCode(s)+' '+(s.notes||''));
   if(re)return re.test(hay);
   return hay.toLowerCase().indexOf(q.toLowerCase())>=0;
  }).sort((a,b)=>((b.pinned?1:0)-(a.pinned?1:0))||((b.favourite?1:0)-(a.favourite?1:0))||(b.updatedAt-a.updatedAt));
@@ -216,15 +216,15 @@ function renderList(){
   const locked=s.locked&&!state.unlocked[s.id];
   const fileNames=(s.files||[]).map(f=>esc(f.name)).join(', ');
   const fileLabel=(s.files||[]).length>1?esc(s.files[0].name)+' +'+((s.files||[]).length-1)+' more':(fileNames||'main');
-  const codeInner=locked?esc(mainCode(s).slice(0,200)):codeLinesHtml(mainCode(s));
+  const codeInner=locked?'••••••••••••••••••••\n••••••••••••••••••••\nLocked — enter your PIN to view this code.':codeLinesHtml(mainCode(s));
   const codeHtml='<div class="code-block"><div class="code-head"><span class="file-name">'+fileLabel+'</span><span class="lang">'+esc(s.language)+'</span><span class="spacer"></span>'+(locked?'<span class="muted small">Locked</span>':'<button class="btn small" data-act="copy" data-id="'+esc(s.id)+'">Copy</button>'+(['JavaScript','Python','HTML/CSS'].includes(s.language)?'<button class="btn small" data-act="run" data-id="'+esc(s.id)+'">Run</button>':''))+'</div><pre class="code'+(locked?' locked-code':'')+'">'+codeInner+'</pre></div>';
   return '<article class="snippet'+(s.pinned?' pinned':'')+'" data-id="'+esc(s.id)+'">'
   +'<div class="snippet-head"><div><span class="lang">'+esc(s.language)+'</span> <strong>'+esc(s.title)+'</strong> '+(s.isStarter?'<span class="tag">Starter</span>':'')+(s.pinned?' <span class="tag">Pinned</span>':'')+(s.favourite?' <span class="tag">★ Favourite</span>':'')+(s.locked?' <span class="tag">Locked</span>':'')+(s.revision?' <span class="tag">Revision</span>':'')+'</div><span class="muted small">'+esc(s.collection||'')+'</span></div>'
   +(s.description?'<p>'+esc(s.description)+'</p>':'')
   +'<p>'+(s.tags||[]).map(t=>'<span class="tag">#'+esc(t)+'</span>').join('')+'</p>'
   +codeHtml
-  +(s.notes?'<p class="small"><strong>Notes:</strong> '+esc(s.notes)+'</p>':'')
-  +((s.comments||[]).length?'<p class="small"><strong>Line comments:</strong> '+(s.comments||[]).map(c=>'Line '+esc(c.line)+': '+esc(c.text)).join(' | ')+'</p>':'')
+  +(!locked&&s.notes?'<p class="small"><strong>Notes:</strong> '+esc(s.notes)+'</p>':'')
+  +(!locked&&(s.comments||[]).length?'<p class="small"><strong>Line comments:</strong> '+(s.comments||[]).map(c=>'Line '+esc(c.line)+': '+esc(c.text)).join(' | ')+'</p>':'')
   +'<div class="row wrap">'
   +'<button class="btn small" data-act="copy" data-id="'+esc(s.id)+'">Copy</button>'
   +'<button class="btn small" data-act="edit" data-id="'+esc(s.id)+'">Edit</button>'
@@ -243,14 +243,14 @@ function renderList(){
 function handleAction(act,id){
  const s=state.snippets.find(x=>x.id===id);if(!s)return;
  if(act==='copy'){requestUnlock(s,()=>copyText(mainCode(s),'Code copied.'));return;}
- if(act==='edit'){openEditor(s);return;}
- if(act==='dup'){const c=JSON.parse(JSON.stringify(s));c.id=uid();c.title=s.title+' (copy)';c.isStarter=false;c.createdAt=Date.now();c.updatedAt=Date.now();state.snippets.unshift(c);save();renderAll();toast('Duplicated.');return;}
+ if(act==='edit'){requestUnlock(s,()=>openEditor(s));return;}
+ if(act==='dup'){requestUnlock(s,()=>{const c=JSON.parse(JSON.stringify(s));c.id=uid();c.title=s.title+' (copy)';c.isStarter=false;c.createdAt=Date.now();c.updatedAt=Date.now();state.snippets.unshift(c);save();renderAll();toast('Duplicated.');});return;}
  if(act==='fav'){s.favourite=!s.favourite;if(s.favourite)markOnboard('fav');save();renderAll();checkBadges();return;}
  if(act==='pin'){s.pinned=!s.pinned;save();renderAll();return;}
  if(act==='del'){if(confirm('Delete "'+s.title+'"? This cannot be undone.')){state.snippets=state.snippets.filter(x=>x.id!==id);save();renderAll();toast('Deleted.');}return;}
  if(act==='run'){requestUnlock(s,()=>{if(s.language==='Python')runPython(s);else if(s.language==='HTML/CSS')previewHtml(s);else runSnippet(s);});return;}
  if(act==='img'){requestUnlock(s,()=>snippetToImage(s));return;}
- if(act==='embed'){const code='<pre><code>'+esc(mainCode(s))+'</code></pre>';copyText(code,'Embed code copied. Paste it in your blog or docs.');return;}
+ if(act==='embed'){requestUnlock(s,()=>{const code='<pre><code>'+esc(mainCode(s))+'</code></pre>';copyText(code,'Embed code copied. Paste it in your blog or docs.');});return;}
  if(act==='print'){requestUnlock(s,()=>printSnippet(s));return;}
 }
 /* Static runner harness. It lives in runner.html, a separate same-origin
@@ -477,7 +477,7 @@ function formatCode(code,lang){
 function openPalette(){$('palette').hidden=false;$('paletteInput').value='';renderPalette('');$('paletteInput').focus();}
 function renderPalette(q){
  const actions=[{label:'+ New snippet',fn:()=>openEditor(null)},{label:'Export backup',fn:exportBackup},{label:'Open Flashcards',fn:()=>openStudy('flash')},{label:'Open Practice mode',fn:()=>openStudy('practice')},{label:'Toggle light / dark theme',fn:()=>{state.settings.theme=state.settings.theme==='light'?'dark':'light';save();applySettings();}}];
- const hits=state.snippets.filter(s=>!q||(s.title+' '+s.description+' '+mainCode(s)).toLowerCase().indexOf(q.toLowerCase())>=0).slice(0,8);
+ const hits=state.snippets.filter(s=>!q||(s.title+' '+s.description+((s.locked&&!state.unlocked[s.id])?'':' '+mainCode(s))).toLowerCase().indexOf(q.toLowerCase())>=0).slice(0,8);
  $('paletteList').innerHTML=actions.filter(a=>!q||a.label.toLowerCase().indexOf(q.toLowerCase())>=0).map((a,i)=>'<li><button class="btn small" data-pal-act="'+i+'">'+esc(a.label)+'</button></li>').join('')
   +hits.map(s=>'<li><button class="btn small ghost" data-pal-snip="'+esc(s.id)+'">'+esc(s.title)+' — '+esc(s.language)+'</button></li>').join('');
  document.querySelectorAll('[data-pal-act]').forEach(b=>b.onclick=()=>{$('palette').hidden=true;actions[Number(b.dataset.palAct)].fn();});
@@ -486,7 +486,8 @@ function renderPalette(q){
 function openStudy(mode){
  if(!state.snippets.length){toast('Save a snippet first.');return;}
  studyMode=mode;studyIndex=0;
- studyItems=state.snippets.slice().sort(()=>Math.random()-0.5);
+ studyItems=state.snippets.filter(s=>!s.locked||state.unlocked[s.id]).sort(()=>Math.random()-0.5);
+ if(!studyItems.length){toast('All snippets are locked. Unlock one with your PIN first.');return;}
  if(mode==='flash')markOnboard('flash');
  $('studyPanel').hidden=false;renderStudy();
  $('studyPanel').scrollIntoView({behavior:'smooth'});
@@ -505,7 +506,7 @@ function renderStudy(){
   const lines=mainCode(s).split('\n').filter(l=>l.trim());
   const hiddenIdx=lines.length?Math.floor(Math.random()*lines.length):0;
   const correct=lines[hiddenIdx]||'';
-  const pool=state.snippets.flatMap(x=>mainCode(x).split('\n')).filter(l=>l.trim()&&l.trim()!==correct.trim());
+  const pool=state.snippets.filter(x=>!x.locked||state.unlocked[x.id]).flatMap(x=>mainCode(x).split('\n')).filter(l=>l.trim()&&l.trim()!==correct.trim());
   const options=[correct].concat(pool.sort(()=>Math.random()-0.5).slice(0,3)).sort(()=>Math.random()-0.5);
   const shown=lines.map((l,i)=>i===hiddenIdx?'  ???  (missing line)':l).join('\n');
   $('studyTitle').textContent='Practice mode — fill in the missing line ('+(studyIndex+1)+' of '+studyItems.length+')';
@@ -727,7 +728,7 @@ if(had&&state.snippets.length&&state.snippets.every(x=>x.isStarter&&x.createdAt=
   let ok=false;
   try{ok=await verifyPin($('pinInput').value);}catch(e){ok=false;}
   $('pinInput').value='';
-  if(ok){state.unlocked[pinTarget]=true;$('pinModal').hidden=true;const a=pinAction;pinAction=null;if(a)a();renderAll();}
+  if(ok){state.unlocked[pinTarget]=true;$('pinModal').hidden=true;const a=pinAction;pinAction=null;renderAll();if(a)a();}
   else{$('pinError').hidden=false;}
  };
  $('btnPinCancel').onclick=()=>{$('pinModal').hidden=true;pinAction=null;};
