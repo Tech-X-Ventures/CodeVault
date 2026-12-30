@@ -15,6 +15,8 @@
   // Phone privacy: delete any number an older version saved on
   // this device; it must never show while signed out.
   try {
+    localStorage.removeItem("techx.profile.name");
+    localStorage.removeItem("techx.profile.email");
     localStorage.removeItem("techx.profile.phone");
     localStorage.removeItem("techx.profile.phoneEmail");
   } catch (e) {}
@@ -55,20 +57,17 @@
     }
   }
 
-  // Remember whose name is saved on this device, so a different
-  // account signing in later never inherits the previous account's
-  // name. The phone number is never saved on this device.
+  // Remember only which account owns this device's data. Name,
+  // email and phone are never saved on this device, so a signed-out
+  // open can never reveal them.
   function rememberProfile(session) {
     var user = (session && session.user) || {};
     if (!user.id) return;
     try {
-      var previous = localStorage.getItem("techx.profile.owner");
+      localStorage.removeItem("techx.profile.name");
+      localStorage.removeItem("techx.profile.email");
       localStorage.removeItem("techx.profile.phone");
       localStorage.removeItem("techx.profile.phoneEmail");
-      if (previous && previous !== user.id) {
-        if (!user.name) localStorage.removeItem("techx.profile.name");
-      }
-      if (user.name) localStorage.setItem("techx.profile.name", user.name);
       localStorage.setItem("techx.profile.owner", user.id);
     } catch (e) {}
   }

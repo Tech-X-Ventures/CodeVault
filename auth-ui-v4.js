@@ -194,7 +194,7 @@
             '<form class="txa-email-form" novalidate>' +
               '<div class="txa-field">' +
                 '<input type="text" class="txa-name" placeholder=" " ' +
-                'autocomplete="name" autocapitalize="words" ' +
+                'autocomplete="off" autocapitalize="words" ' +
                 'spellcheck="false" aria-label="Your name" aria-required="true">' +
                 '<label>Your name</label>' +
               '</div>' +
@@ -206,7 +206,7 @@
               '</div>' +
               '<div class="txa-field">' +
                 '<input type="email" class="txa-email" placeholder=" " ' +
-                'autocomplete="email" inputmode="email" autocapitalize="none" ' +
+                'autocomplete="off" inputmode="email" autocapitalize="none" ' +
                 'spellcheck="false" aria-label="Email address" aria-required="true">' +
                 '<label>Email address</label>' +
               '</div>' +
@@ -317,41 +317,30 @@
 
     // Name and phone are both required at sign-in (phone made
     // mandatory by Prateek, 26 Dec 2026). Privacy fix (30 Dec 2026):
-    // the phone field always opens empty and the number is never
+    // name, email and phone fields always open empty and are never
     // saved in local storage or prefilled, so opening an app while
-    // signed out can never reveal it. Only the name is remembered.
-    var NAME_KEY = "techx.profile.name";
-    try {
-      if (global.localStorage) {
-        global.localStorage.removeItem("techx.profile.phone");
-        global.localStorage.removeItem("techx.profile.phoneEmail");
-      }
-    } catch (e) {}
-    var EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-    function profileStore(key, value) {
-      try {
-        if (!global.localStorage) return null;
-        if (value === undefined) return global.localStorage.getItem(key);
-        if (value) global.localStorage.setItem(key, value);
-        else global.localStorage.removeItem(key);
-      } catch (e) { /* storage blocked: fields still work this session */ }
-      return null;
-    }
-
-    function prefillProfile() {
-      var savedName = profileStore(NAME_KEY);
-      if (savedName && !nameInput.value) nameInput.value = savedName;
-      // Always empty on open, even if an older version or the
-      // browser put a number there.
-      phoneInput.value = "";
-      gatePhoneInput.value = "";
+    // signed out can never reveal them.
+    function clearSavedProfile() {
       try {
         if (global.localStorage) {
+          global.localStorage.removeItem("techx.profile.name");
+          global.localStorage.removeItem("techx.profile.email");
           global.localStorage.removeItem("techx.profile.phone");
           global.localStorage.removeItem("techx.profile.phoneEmail");
         }
       } catch (e) {}
+    }
+    clearSavedProfile();
+    var EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+    function prefillProfile() {
+      // Always empty on open, even if an older version or the
+      // browser put a name, email or number there.
+      nameInput.value = "";
+      emailInput.value = "";
+      phoneInput.value = "";
+      gatePhoneInput.value = "";
+      clearSavedProfile();
     }
 
     function announce(msg) { live.textContent = msg; }
@@ -594,7 +583,9 @@
         emailInput.focus();
         return;
       }
-      profileStore(NAME_KEY, name);
+      // Hold the typed name only in memory for this email until
+      // sign-in completes; it is never saved on this device.
+      if (auth.rememberPendingName) auth.rememberPendingName(name, email);
       // Hold the typed number only in memory for this email until
       // sign-in completes; clear the visible field immediately.
       if (auth.rememberPendingPhone) auth.rememberPendingPhone(phone, email);

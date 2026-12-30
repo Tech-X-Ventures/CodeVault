@@ -77,6 +77,19 @@
     // to that email, until it can be saved to the account profile.
     var pendingProfilePhone = null;
     var pendingProfileEmail = "";
+    var pendingProfileName = "";
+    var pendingProfileNameEmail = "";
+    function rememberPendingName(name, email) {
+      pendingProfileName = String(name || "").trim();
+      pendingProfileNameEmail = pendingProfileName
+        ? String(email || "").trim().toLowerCase() : "";
+      return !!pendingProfileName;
+    }
+    function pendingNameFor(email) {
+      return pendingProfileName && pendingProfileNameEmail &&
+        pendingProfileNameEmail === String(email || "").trim().toLowerCase()
+        ? pendingProfileName : "";
+    }
     function rememberPendingPhone(phone, email) {
       var normalized = normalizePhone(phone);
       pendingProfilePhone = normalized;
@@ -529,13 +542,12 @@
       // a blank value must never erase what another device saved.
       // Shared-device guard: profile details saved for a different
       // account on this device are never sent for this account.
-      var profileOwner = storedProfile("techx.profile.owner");
-      var ownProfile = !profileOwner || profileOwner === session.user.id;
-      var storedName = ownProfile ? storedProfile("techx.profile.name") : "";
-      // Google/GitHub sign-in carries the profile name on the session.
+      // Name comes only from this sign-in (typed, in memory) or the
+      // provider session — never from local storage.
+      var typedName = pendingNameFor(email);
       var sessionName = session.user.name ?
         String(session.user.name).trim() : "";
-      if (storedName || sessionName) body.name = storedName || sessionName;
+      if (typedName || sessionName) body.name = typedName || sessionName;
       var typedPhone = pendingPhoneFor(email);
       if (typedPhone) body.phone = typedPhone;
       function post(payload) {
@@ -1104,6 +1116,7 @@
       onAuthChange: onAuthChange,
       syncProfile: syncProfile,
       rememberPendingPhone: rememberPendingPhone,
+      rememberPendingName: rememberPendingName,
       clearPendingPhone: clearPendingPhone,
       getProfile: getProfile,
       normalizePhone: normalizePhone,
