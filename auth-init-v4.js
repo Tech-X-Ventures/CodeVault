@@ -12,6 +12,12 @@
   // Session-only guest: sign-in shows first on every fresh open; guest choice lasts only this session.
   var GUEST_KEY = "techx.guest.codevault.session";
   try { localStorage.removeItem("techx.guest.codevault.v2"); localStorage.removeItem("techx.guest.codevault"); } catch (e) {}
+  // Phone privacy: delete any number an older version saved on
+  // this device; it must never show while signed out.
+  try {
+    localStorage.removeItem("techx.profile.phone");
+    localStorage.removeItem("techx.profile.phoneEmail");
+  } catch (e) {}
   var CODEVAULT_URL = "https://tech-x-ventures.github.io/CodeVault/";
   var auth = TechXAuth.create({
     projectUrl: "https://bsszivjcccknkutkeoau.supabase.co",
@@ -21,6 +27,7 @@
   var statusEl = document.getElementById("techxAccountStatus");
   var buttonEl = document.getElementById("techxAccountBtn");
   var currentSession = null;
+  var phoneSavedFor = null;
 
   function render(session) {
     currentSession = session || null;
@@ -32,10 +39,12 @@
       ? user.name + " (" + email + ")"
       : user.name || email;
     if (statusEl) {
+      var phoneNote = user.id && phoneSavedFor === user.id
+        ? " · Phone saved" : "";
       statusEl.textContent = statusEl.getAttribute("data-account-short")
-        ? (label || "Not signed in")
+        ? ((label || "Not signed in") + phoneNote)
         : label
-        ? "Signed in as " + label
+        ? "Signed in as " + label + phoneNote
         : "Sign in to continue. Your data stays private to your account.";
     }
     if (buttonEl) {
@@ -46,26 +55,17 @@
     }
   }
 
-  // Remember whose profile details are saved on this device, so a
-  // different account signing in later never inherits or uploads
-  // the previous account's name or phone. A Google/GitHub profile name
-  // replaces the saved name; a phone saved for someone else is
-  // dropped rather than carried into the new account.
+  // Remember whose name is saved on this device, so a different
+  // account signing in later never inherits the previous account's
+  // name. The phone number is never saved on this device.
   function rememberProfile(session) {
     var user = (session && session.user) || {};
     if (!user.id) return;
     try {
       var previous = localStorage.getItem("techx.profile.owner");
-      // A number just typed into the email form belongs to the
-      // account signing in with that email, even on a shared
-      // device where a different account was used before.
-      var phoneEmail = (localStorage.getItem("techx.profile.phoneEmail") || "")
-        .toLowerCase();
-      var enteredForThisAccount = !!phoneEmail && !!user.email &&
-        phoneEmail === String(user.email).toLowerCase();
+      localStorage.removeItem("techx.profile.phone");
       localStorage.removeItem("techx.profile.phoneEmail");
-      if (previous && previous !== user.id && !enteredForThisAccount) {
-        localStorage.removeItem("techx.profile.phone");
+      if (previous && previous !== user.id) {
         if (!user.name) localStorage.removeItem("techx.profile.name");
       }
       if (user.name) localStorage.setItem("techx.profile.name", user.name);
@@ -92,6 +92,8 @@
   function signOutToGuest() {
     phoneGatePendingFor = null;
     enteredFor = null;
+    phoneSavedFor = null;
+    if (auth.clearPendingPhone) auth.clearPendingPhone();
     auth.signOut().then(function () {
       // Sign-in page shows again after sign out.
       try { sessionStorage.removeItem(GUEST_KEY); } catch (e) {}
@@ -118,7 +120,9 @@
     }, "codevault").then(function (hasPhone) {
       if (phoneGatePendingFor === user.id) phoneGatePendingFor = null;
       if (!hasPhone) { signOutToGuest(); return; }
+      phoneSavedFor = user.id;
       enteredFor = user.id;
+      render(session);
       try { sessionStorage.removeItem(GUEST_KEY); } catch (e) {}
       startAccountSync(session);
     });
@@ -143,8 +147,8 @@
       return true;
     },
     onSuccess: function (session) {
-      // The email form already required and saved the phone number;
-      // enterWorkspace still checks before syncing.
+      // The email form required the phone number and holds it only
+      // in memory; enterWorkspace saves/checks it before syncing.
       enterWorkspace(session);
     },
     onGuest: function () {

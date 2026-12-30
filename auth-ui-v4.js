@@ -200,7 +200,7 @@
               '</div>' +
               '<div class="txa-field">' +
                 '<input type="tel" class="txa-phone" placeholder=" " ' +
-                'autocomplete="tel" inputmode="tel" ' +
+                'autocomplete="off" inputmode="tel" ' +
                 'spellcheck="false" aria-label="Phone number" aria-required="true">' +
                 '<label>Phone number</label>' +
               '</div>' +
@@ -242,7 +242,7 @@
             '<form class="txa-phone-form" novalidate>' +
               '<div class="txa-field">' +
                 '<input type="tel" class="txa-gate-phone" placeholder=" " ' +
-                'autocomplete="tel" inputmode="tel" ' +
+                'autocomplete="off" inputmode="tel" ' +
                 'spellcheck="false" aria-label="Phone number" aria-required="true">' +
                 '<label>Phone number</label>' +
               '</div>' +
@@ -316,13 +316,17 @@
     }
 
     // Name and phone are both required at sign-in (phone made
-    // mandatory by Prateek, 26 Dec 2026): email stays the verified
-    // login, name/phone are saved locally and written to the
-    // account profile by syncProfile so the user can be reached
-    // later. Returning users get the fields prefilled from this
-    // device. Guest use needs neither.
+    // mandatory by Prateek, 26 Dec 2026). Privacy fix (30 Dec 2026):
+    // the phone field always opens empty and the number is never
+    // saved in local storage or prefilled, so opening an app while
+    // signed out can never reveal it. Only the name is remembered.
     var NAME_KEY = "techx.profile.name";
-    var PHONE_KEY = "techx.profile.phone";
+    try {
+      if (global.localStorage) {
+        global.localStorage.removeItem("techx.profile.phone");
+        global.localStorage.removeItem("techx.profile.phoneEmail");
+      }
+    } catch (e) {}
     var EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
     function profileStore(key, value) {
@@ -337,9 +341,17 @@
 
     function prefillProfile() {
       var savedName = profileStore(NAME_KEY);
-      var savedPhone = normalizePhone(profileStore(PHONE_KEY));
       if (savedName && !nameInput.value) nameInput.value = savedName;
-      if (savedPhone && !phoneInput.value) phoneInput.value = savedPhone;
+      // Always empty on open, even if an older version or the
+      // browser put a number there.
+      phoneInput.value = "";
+      gatePhoneInput.value = "";
+      try {
+        if (global.localStorage) {
+          global.localStorage.removeItem("techx.profile.phone");
+          global.localStorage.removeItem("techx.profile.phoneEmail");
+        }
+      } catch (e) {}
     }
 
     function announce(msg) { live.textContent = msg; }
@@ -372,6 +384,7 @@
     }
 
     function showPhone() {
+      gatePhoneInput.value = "";
       stopResend();
       setState("phone");
       welcomeView.hidden = true;
@@ -574,7 +587,6 @@
         return;
       }
       phone = phoneCheck.phone;
-      phoneInput.value = phone;
       if (!EMAIL_RE.test(email)) {
         formError.textContent = "That email address doesn't look valid.";
         emailInput.setAttribute("aria-invalid", "true");
@@ -583,10 +595,10 @@
         return;
       }
       profileStore(NAME_KEY, name);
-      profileStore(PHONE_KEY, phone);
-      // Remember which email this number was entered for, so a
-      // shared device never carries it into a different account.
-      profileStore("techx.profile.phoneEmail", email);
+      // Hold the typed number only in memory for this email until
+      // sign-in completes; clear the visible field immediately.
+      if (auth.rememberPendingPhone) auth.rememberPendingPhone(phone, email);
+      phoneInput.value = "";
       setState("sending");
       continueBtn.disabled = true;
       continueBtn.textContent = "Sending code...";
@@ -648,7 +660,6 @@
         gatePhoneInput.focus();
         return;
       }
-      gatePhoneInput.value = check.phone;
       phoneContinueBtn.disabled = true;
       phoneContinueBtn.textContent = "Saving...";
       var gate = phoneGate || {};
@@ -657,7 +668,7 @@
         : Promise.resolve(true);
       Promise.resolve(saving).then(function (saved) {
         if (saved !== true) throw new Error("not saved");
-        profileStore(PHONE_KEY, check.phone);
+        gatePhoneInput.value = "";
         phoneGate = null;
         close();
         if (gate.onComplete) gate.onComplete(check.phone);

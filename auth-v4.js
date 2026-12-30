@@ -69,6 +69,30 @@
     var storage = config.storage || defaultStorage();
     var listeners = [];
     var dataSyncs = {}; // appName -> sync controller, one per app
+    // Phone privacy: never keep the number in local storage. Delete
+    // any copy saved by an older version as soon as this loads.
+    try { if (storage) storage.removeItem("techx.profile.phone"); } catch (e) {}
+    try { if (storage) storage.removeItem("techx.profile.phoneEmail"); } catch (e) {}
+    // A number typed for email sign-in is held only in memory, tied
+    // to that email, until it can be saved to the account profile.
+    var pendingProfilePhone = null;
+    var pendingProfileEmail = "";
+    function rememberPendingPhone(phone, email) {
+      var normalized = normalizePhone(phone);
+      pendingProfilePhone = normalized;
+      pendingProfileEmail = normalized
+        ? String(email || "").trim().toLowerCase() : "";
+      return !!normalized;
+    }
+    function pendingPhoneFor(email) {
+      return pendingProfilePhone && pendingProfileEmail &&
+        pendingProfileEmail === String(email || "").trim().toLowerCase()
+        ? pendingProfilePhone : null;
+    }
+    function clearPendingPhone() {
+      pendingProfilePhone = null;
+      pendingProfileEmail = "";
+    }
 
     function defaultStorage() {
       try {
@@ -428,7 +452,7 @@
     // user+app): login in this app updates only this app's
     // name/phone/last_login, never another app's row. The legacy
     // shared profiles row is still written for backward
-    // compatibility and phone prefill; per-app truth is here.
+    // compatibility; per-app truth is here.
     // login_count is left at its default (no safe increment
     // without a server function; a client read-modify-write
     // would race across devices).
@@ -484,11 +508,11 @@
         return Promise.resolve(false);
       }
       var email = session.user.email || "";
-      // Name/phone come from the sign-in form (auth-ui.js saves them
-      // to techx.profile.* on this device). Both are required there;
-      // the email prefix is only a fallback for sessions created
-      // before the name field existed. A phone number is required
-      // for the account, so only a valid normalised number is sent.
+      // The name may be remembered on this device, but the phone
+      // number never is: a number typed for this email sign-in is
+      // held only in memory until this profile save. The email
+      // prefix is only a fallback for sessions created before the
+      // name field existed.
       function storedProfile(key) {
         try {
           var v = storage && storage.getItem(key);
@@ -506,17 +530,14 @@
       // Shared-device guard: profile details saved for a different
       // account on this device are never sent for this account.
       var profileOwner = storedProfile("techx.profile.owner");
-      var phoneEmail = storedProfile("techx.profile.phoneEmail").toLowerCase();
-      var ownProfile = !profileOwner || profileOwner === session.user.id ||
-        (!!phoneEmail && phoneEmail === email.toLowerCase());
+      var ownProfile = !profileOwner || profileOwner === session.user.id;
       var storedName = ownProfile ? storedProfile("techx.profile.name") : "";
       // Google/GitHub sign-in carries the profile name on the session.
       var sessionName = session.user.name ?
         String(session.user.name).trim() : "";
       if (storedName || sessionName) body.name = storedName || sessionName;
-      var storedPhone = ownProfile
-        ? normalizePhone(storedProfile("techx.profile.phone")) : null;
-      if (storedPhone) body.phone = storedPhone;
+      var typedPhone = pendingPhoneFor(email);
+      if (typedPhone) body.phone = typedPhone;
       function post(payload) {
         return fetchImpl(baseUrl + "/rest/v1/profiles", {
           method: "POST",
@@ -551,7 +572,7 @@
     // Resolves the row object or null; never throws.
     // Read this user's profile for THIS app first
     // (app_profiles row for appName); fall back to the legacy
-    // shared profiles row only to prefill name/phone, then save
+    // shared profiles row only to reuse the saved name/phone, then save
     // those into this app's own row so the phone step is not
     // asked again. Resolves row or null; never throws.
     function getProfile(appName) {
@@ -623,10 +644,11 @@
         if (!res || !res.ok) return false;
         try {
           if (storage) {
-            storage.setItem("techx.profile.phone", normalized);
+            storage.removeItem("techx.profile.phone");
             storage.setItem("techx.profile.owner", session.user.id);
           }
         } catch (e) {}
+        clearPendingPhone();
         return true;
       }, function () {
         return false;
@@ -634,8 +656,7 @@
     }
 
     // Phone gate for signed-in accounts: resolves true only when a
-    // valid phone number is already saved for this account (on this
-    // device for this same user, or on the account profile), or
+    // valid phone number is already saved on the account profile, or
     // after openGate collects one and it has been saved. openGate
     // receives a submitPhone(phone) function resolving true/false
     // and must resolve true when the user finished, false when they
@@ -648,27 +669,24 @@
         return Promise.resolve(false);
       }
       var userId = session.user.id;
-      function stored(key) {
-        try {
-          var v = storage && storage.getItem(key);
-          return v ? String(v).trim() : "";
-        } catch (e) { return ""; }
+      try { if (storage) storage.removeItem("techx.profile.phone"); } catch (e) {}
+      // A number typed for this same email sign-in is saved to the
+      // account now; it was never written to local storage or shown
+      // again after the form was submitted.
+      var typedPhone = pendingPhoneFor(session.user.email);
+      if (typedPhone) {
+        return updateProfilePhone(typedPhone, appName).then(function (saved) {
+          if (saved) return true;
+          clearPendingPhone();
+          return ensurePhoneRequirement(openGate, appName);
+        });
       }
-      // A number saved for a different account on this device never
-      // counts for this account.
-      var owner = stored("techx.profile.owner");
-      var phoneEmail = stored("techx.profile.phoneEmail").toLowerCase();
-      var enteredForThisAccount = !!phoneEmail && !!session.user.email &&
-        phoneEmail === String(session.user.email).toLowerCase();
-      var localPhone = (!owner || owner === userId || enteredForThisAccount)
-        ? normalizePhone(stored("techx.profile.phone")) : null;
-      if (localPhone) return Promise.resolve(true);
-      return getProfile().then(function (profile) {
+      return getProfile(appName).then(function (profile) {
         var profilePhone = profile ? normalizePhone(profile.phone) : null;
         if (profilePhone) {
           try {
             if (storage) {
-              storage.setItem("techx.profile.phone", profilePhone);
+              storage.removeItem("techx.profile.phone");
               storage.setItem("techx.profile.owner", userId);
             }
           } catch (e) {}
@@ -1085,6 +1103,8 @@
       signOut: signOut,
       onAuthChange: onAuthChange,
       syncProfile: syncProfile,
+      rememberPendingPhone: rememberPendingPhone,
+      clearPendingPhone: clearPendingPhone,
       getProfile: getProfile,
       normalizePhone: normalizePhone,
       updateProfilePhone: updateProfilePhone,
