@@ -253,14 +253,13 @@ function handleAction(act,id){
  if(act==='embed'){const code='<pre><code>'+esc(mainCode(s))+'</code></pre>';copyText(code,'Embed code copied. Paste it in your blog or docs.');return;}
  if(act==='print'){requestUnlock(s,()=>printSnippet(s));return;}
 }
-/* Static runner harness. Its exact text is hashed into the CSP in index.html
-   (script-src 'sha256-...'), because a srcdoc document inherits the parent
-   page CSP: the hash lets this one fixed harness run while other inline
-   scripts stay blocked. 'unsafe-eval' is needed so the harness can execute
-   the snippet code it receives; the snippet itself runs in a sandboxed
-   iframe with an opaque origin (no allow-same-origin), so it cannot reach
-   this page's DOM or localStorage. If you change RUNNER_CODE, update the
-   hash in index.html to match. */
+/* Static runner harness. It lives in runner.html, a separate same-origin
+   page loaded in a sandboxed iframe with an opaque origin (no
+   allow-same-origin), so the snippet it executes cannot reach this page's
+   DOM or localStorage. runner.html carries its own CSP allowing eval
+   there only, which keeps 'unsafe-eval' out of this page's CSP.
+   RUNNER_CODE below is kept as the reference copy; runner.html must
+   contain the same harness text. */
 const RUNNER_CODE="(function(){var logs=[];function fmt(a){try{return (typeof a==='object'&&a!==null)?JSON.stringify(a):String(a);}catch(e){return String(a);}}function push(prefix,args){if(logs.length<200)logs.push(prefix+Array.prototype.map.call(args,fmt).join(' '));}var fakeConsole={log:function(){push('',arguments);},error:function(){push('Error: ',arguments);},warn:function(){push('Warn: ',arguments);},info:function(){push('',arguments);}};window.addEventListener('message',function handler(e){if(e.source!==window.parent)return;var d=e.data;if(!d||d.type!=='codevault-run'||typeof d.code!=='string')return;window.removeEventListener('message',handler);var error='';try{if(window.origin&&window.origin!=='null')throw new Error('Sandbox unavailable: runner is not isolated, code was not run.');var storageReachable=false;try{void window.localStorage;storageReachable=true;}catch(ignore){}if(storageReachable)throw new Error('Sandbox unavailable: storage is reachable, code was not run.');new Function('console','localStorage','sessionStorage','indexedDB','document','window','self','globalThis','parent','top','frames','location','navigator','fetch','XMLHttpRequest','WebSocket','EventSource','importScripts','caches','cookieStore',d.code)(fakeConsole);}catch(err){error=String((err&&err.message)||err);}window.parent.postMessage({type:'codevault-run-result',token:d.token,logs:logs,error:error},'*');});})();";
 function runSnippet(s){
  markOnboard('run');
@@ -284,7 +283,7 @@ function runSnippet(s){
  window.addEventListener('message',onMessage);
  timer=setTimeout(()=>finish('\u25b6 Error:\nTimed out after 3 seconds. The code may contain an infinite loop.'),3000);
  frame.onload=()=>{try{frame.contentWindow.postMessage({type:'codevault-run',token:token,code:mainCode(s)},'*');}catch(e){finish('\u25b6 Error:\nCould not start the sandboxed runner.');}};
- frame.srcdoc='<!DOCTYPE html><html><head><meta charset="UTF-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\' \'unsafe-eval\'"></head><body><script>'+RUNNER_CODE+'<\/script></body></html>';
+ frame.src='runner.html';
  out.appendChild(frame);
 }
 
